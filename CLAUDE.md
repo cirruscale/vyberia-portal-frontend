@@ -2,8 +2,6 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-@AGENTS.md
-
 ## Commands
 
 ```bash
@@ -42,7 +40,7 @@ Separate token pairs for portal and CMS stored in localStorage (`portal_token`/`
 
 ### Deployment
 
-- **Vercel:** `vercel.json` with SPA rewrite
+- **Cloudflare Pages:** build `npm run build`, output `dist`, `VITE_API_URL` set at build time; SPA fallback via `public/_redirects`
 - **Docker:** Multi-stage build (node:20 -> nginx:1.27-alpine), serves from nginx on port 80
 
 ### Styling
