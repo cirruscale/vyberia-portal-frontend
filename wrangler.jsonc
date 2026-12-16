@@ -1,0 +1,9 @@
+{
+  // Static SPA on Cloudflare Workers: upload dist/, no Worker script.
+  "name": "vyberia",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
