@@ -40,7 +40,7 @@ Separate token pairs for portal and CMS stored in localStorage (`portal_token`/`
 
 ### Deployment
 
-- **Cloudflare Pages:** build `npm run build`, output `dist`, `VITE_API_URL` set at build time; SPA fallback via `public/_redirects`
+- **Cloudflare Workers (static assets):** build `npm run build`, then `npx wrangler deploy` uploads `dist` per `wrangler.jsonc`; `VITE_API_URL` is a build variable (Settings, Build, Variables and secrets); SPA fallback via `not_found_handling: "single-page-application"`. Do not add `public/_redirects`: Workers rejects `/* /index.html 200` as an infinite loop.
 - **Docker:** Multi-stage build (node:20 -> nginx:1.27-alpine), serves from nginx on port 80
 
 ### Styling
