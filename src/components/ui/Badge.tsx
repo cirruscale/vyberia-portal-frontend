@@ -3,13 +3,13 @@ import { clsx } from 'clsx'
 type Variant = 'green' | 'yellow' | 'red' | 'blue' | 'gray' | 'purple' | 'orange'
 
 const variants: Record<Variant, string> = {
-  green:  'bg-[#EAF5EC] text-[#4A8A5A] border border-[#C4DFC8]',
-  yellow: 'bg-[#FBF5E6] text-[#9A7A30] border border-[#E8D9A0]',
-  red:    'bg-[#FAF0EE] text-[#A04040] border border-[#DDBCB8]',
-  blue:   'bg-[#EDF2FB] text-[#405A8A] border border-[#C0CEEA]',
-  gray:   'bg-[#F4F1EC] text-[#7A7067] border border-[#E0D8CE]',
-  purple: 'bg-[#F2EDF8] text-[#6A4A8A] border border-[#D0B8E8]',
-  orange: 'bg-[#FBF2E8] text-[#9A6030] border border-[#E8C8A0]',
+  green:  'bg-[#E3F4EC] text-[#17704A]',
+  yellow: 'bg-[#FFF3CC] text-[#7A5A00]',
+  red:    'bg-[#FBE7E7] text-[#A42E2E]',
+  blue:   'bg-[#F3ECDD] text-[#1C1915]',
+  gray:   'bg-[#F5F3EF] text-[#4F4A44]',
+  purple: 'bg-[#EFE7FA] text-[#5B3A99]',
+  orange: 'bg-[#FDEBDD] text-[#9A4A12]',
 }
 
 interface BadgeProps {
@@ -20,14 +20,15 @@ interface BadgeProps {
 
 export function Badge({ children, variant = 'gray', className }: BadgeProps) {
   return (
-    <span className={clsx(
-      'inline-flex items-center px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em]',
-      variants[variant],
-      className
-    )}>
+    <span className={clsx('inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[13px] font-semibold whitespace-nowrap', variants[variant], className)}>
       {children}
     </span>
   )
+}
+
+const ORDER_LABEL: Record<string, string> = {
+  pending: 'Waiting to confirm', paid: 'Paid', processing: 'Packing',
+  shipped: 'On the way', delivered: 'Delivered', cancelled: 'Cancelled',
 }
 
 export function OrderStatusBadge({ status }: { status: string }) {
@@ -35,12 +36,17 @@ export function OrderStatusBadge({ status }: { status: string }) {
     pending: 'yellow', paid: 'blue', processing: 'blue',
     shipped: 'purple', delivered: 'green', cancelled: 'red',
   }
-  return <Badge variant={map[status] ?? 'gray'}>{status}</Badge>
+  return <Badge variant={map[status] ?? 'gray'}>{ORDER_LABEL[status] ?? status}</Badge>
 }
 
 export function ProductStatusBadge({ status }: { status: string }) {
   const map: Record<string, Variant> = { active: 'green', draft: 'yellow', archived: 'gray' }
-  return <Badge variant={map[status] ?? 'gray'}>{status}</Badge>
+  return <Badge variant={map[status] ?? 'gray'} className="capitalize">{status}</Badge>
+}
+
+const ADVANCE_LABEL: Record<string, string> = {
+  not_required: 'No advance', pending: 'Advance not sent', submitted: 'Advance being checked',
+  verified: 'Advance received', rejected: 'Advance rejected',
 }
 
 export function AdvanceStatusBadge({ status }: { status: string }) {
@@ -48,5 +54,5 @@ export function AdvanceStatusBadge({ status }: { status: string }) {
     not_required: 'gray', pending: 'yellow', submitted: 'blue',
     verified: 'green', rejected: 'red',
   }
-  return <Badge variant={map[status] ?? 'gray'}>{status.replace('_', ' ')}</Badge>
+  return <Badge variant={map[status] ?? 'gray'}>{ADVANCE_LABEL[status] ?? status.replace(/_/g, ' ')}</Badge>
 }

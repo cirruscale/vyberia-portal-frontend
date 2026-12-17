@@ -1,215 +1,216 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useCart } from '@/lib/context/CartContext'
 import { useAuth } from '@/lib/context/AuthContext'
 import { orders, type CheckoutPayload } from '@/lib/api/orders'
-import type { PaymentMethod } from '@/lib/types'
+import { products } from '@/lib/api/products'
+import { Icon } from '@/components/ui/Icon'
+import { assetUrl, taka, DELIVERY_FEE, ADVANCE_AMOUNT } from '@/lib/format'
+import type { Product } from '@/lib/types'
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
-function imgUrl(url?: string) {
-  if (!url) return 'https://placehold.co/60x60/F2EDE5/C8BFB3?text=+'
-  return url.startsWith('http') ? url : `${BASE_URL}${url}`
+type Line = { product: Product; quantity: number }
+
+const WALLETS = [
+  { id: 'bkash', name: 'bKash' },
+  { id: 'nagad', name: 'Nagad' },
+  { id: 'rocket', name: 'Rocket' },
+]
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-line p-5 sm:p-6" aria-labelledby={`step-${n}`}>
+      <h2 id={`step-${n}`} className="flex items-center gap-3 font-bold text-[18px] mb-5">
+        <span className="w-7 h-7 rounded-full bg-brand text-white text-[14px] grid place-items-center">{n}</span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
 }
 
-const inputClass = 'w-full border border-[#E0D8CE] bg-[#FAF9F7] px-4 py-3 text-[13px] text-[#1A2E24] outline-none focus:border-[#065084] transition-colors placeholder:text-[#C8BFB3]'
-const labelClass = 'block text-[10px] tracking-[0.12em] uppercase text-[#7A7067] mb-2'
-
 export default function CheckoutPage() {
-  const { items, cartTotal, syncToServer, clearCart } = useCart()
+  const { items: cartItems, syncToServer, clearCart } = useCart()
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const buySlug = params.get('buy')
+  const buyQty = Math.max(1, Number(params.get('qty') || 1))
 
+  const [buyProduct, setBuyProduct] = useState<Product | null>(null)
+  const [loadingBuy, setLoadingBuy] = useState(!!buySlug)
   const [form, setForm] = useState({
-    full_name: user?.name ?? '', phone: user?.phone ?? '',
-    address_line1: '', address_line2: '', city: 'Dhaka', state: 'Dhaka', postal_code: '', country: 'Bangladesh',
+    full_name: '', phone: '', address_line1: '', address_line2: '',
+    city: 'Dhaka', state: 'Dhaka', postal_code: '', country: 'Bangladesh',
   })
-  const [paymentMethod] = useState<PaymentMethod>('delivery_advance_cod')
-  const [advanceMethod, setAdvanceMethod] = useState('bkash')
-  const [advanceTrxId, setAdvanceTrxId] = useState('')
+  const [wallet, setWallet] = useState('bkash')
+  const [trxId, setTrxId] = useState('')
   const [notes, setNotes] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [placed, setPlaced] = useState<{ number: string; phone: string } | null>(null)
 
-  if (!user) return (
-    <div className="max-w-[520px] mx-auto px-6 sm:px-8 py-28 text-center animate-fade-in">
-      <p className="font-display text-[28px] font-light text-[#1A2E24] mb-3">Sign in to checkout</p>
-      <p className="text-[13px] text-[#7A7067] mb-10 font-light">
-        You need an account to place an order from your cart.
-      </p>
-      <Link to="/login" className="btn-primary">Sign in</Link>
-      <p className="mt-6 text-[12px] text-[#065084]">Or use "Buy Now" on any product to order as guest.</p>
+  useEffect(() => {
+    if (user) setForm(f => ({ ...f, full_name: f.full_name || user.name, phone: f.phone || (user.phone ?? '') }))
+  }, [user])
+
+  useEffect(() => {
+    if (!buySlug) return
+    products.get(buySlug).then(r => setBuyProduct(r.data ?? null)).finally(() => setLoadingBuy(false))
+  }, [buySlug])
+
+  const lines: Line[] = buySlug
+    ? (buyProduct ? [{ product: buyProduct, quantity: Math.min(buyQty, buyProduct.stock_quantity || 1) }] : [])
+    : cartItems.map(i => ({ product: i.product, quantity: i.quantity }))
+  const subtotal = lines.reduce((s, l) => s + l.product.price * l.quantity, 0)
+  const total = subtotal + DELIVERY_FEE
+
+  if (placed) return (
+    <div className="shell max-w-[560px] py-20 text-center">
+      <div className="w-16 h-16 rounded-full bg-leaf text-white grid place-items-center mx-auto">
+        <Icon name="check" className="w-8 h-8 animate-checkmark" strokeWidth={2.5} />
+      </div>
+      <h1 className="type-display text-[44px] mt-6">Order placed</h1>
+      <p className="text-ink-2 mt-2">Your order number is</p>
+      <p className="text-[28px] font-bold text-brand type-num mt-1">{placed.number}</p>
+      <p className="text-ink-2 mt-4 leading-relaxed">We'll call <strong className="text-ink">{placed.phone}</strong> to confirm before delivery. Keep the order number handy.</p>
+      {!user && (
+        <p className="mt-6 rounded-xl bg-mist p-4 text-[15px] text-ink-2">
+          Want to track it? <Link to="/login" className="text-brand font-semibold underline underline-offset-2">Sign in with {placed.phone}</Link> and set a password.
+        </p>
+      )}
+      <Link to="/products" className="btn btn-primary mt-8">Keep shopping</Link>
     </div>
   )
 
-  if (items.length === 0) return (
-    <div className="max-w-[520px] mx-auto px-6 sm:px-8 py-28 text-center animate-fade-in">
-      <p className="font-display text-[26px] font-light text-[#7A7067] mb-4">Your cart is empty.</p>
-      <Link to="/products" className="text-[12px] tracking-[0.08em] uppercase text-[#065084] hover:text-[#1B4332] underline underline-offset-4">Browse products</Link>
+  if (loadingBuy) return <div className="shell py-24"><div className="h-[480px] rounded-2xl skeleton-shimmer" /></div>
+
+  if (lines.length === 0) return (
+    <div className="shell py-24 text-center">
+      <h1 className="type-display text-[44px]">Nothing to check out</h1>
+      <p className="text-ink-2 mt-2">{buySlug ? 'That product is no longer available.' : 'Your cart is empty.'}</p>
+      <Link to="/products" className="btn btn-primary mt-8">Browse products</Link>
     </div>
   )
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm(f => ({ ...f, [k]: e.target.value }))
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError(''); setLoading(true)
+    setError(''); setSubmitting(true)
+    const payload: CheckoutPayload = {
+      items: lines.map(l => ({ product_id: l.product.id, quantity: l.quantity })),
+      shipping_address: form,
+      payment_method: 'delivery_advance_cod',
+      delivery_fee: DELIVERY_FEE,
+      delivery_advance_amount: ADVANCE_AMOUNT,
+      advance_payment_method: wallet,
+      advance_transaction_id: trxId.trim() || undefined,
+      notes: notes.trim() || undefined,
+    }
     try {
-      await syncToServer()
-      const payload: CheckoutPayload = {
-        shipping_address: form, payment_method: paymentMethod, notes: notes || undefined, delivery_fee: 150,
+      if (user) {
+        if (!buySlug) { await syncToServer(); delete payload.items }
+        const res = await orders.checkout(payload)
+        if (!buySlug) clearCart()
+        if (res.data) navigate(`/orders/${res.data.id}?success=1`)
+      } else {
+        const res = await orders.guestCheckout({ ...payload, items: payload.items! })
+        if (!buySlug) clearCart()
+        if (res.data) setPlaced({ number: res.data.order_number, phone: form.phone })
       }
-      if (paymentMethod === 'delivery_advance_cod') {
-        payload.delivery_advance_amount = 150
-        payload.advance_payment_method = advanceMethod
-        if (advanceTrxId) payload.advance_transaction_id = advanceTrxId
-      }
-      const res = await orders.checkout(payload)
-      if (res.data) { clearCart(); navigate(`/orders/${res.data.id}?success=1`) }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Checkout failed')
-    } finally { setLoading(false) }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'We could not place the order. Check your details and try again.')
+    } finally { setSubmitting(false) }
   }
 
-  const field = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm(f => ({ ...f, [key]: e.target.value }))
+  const walletName = WALLETS.find(w => w.id === wallet)?.name
 
   return (
-    <div className="max-w-[1100px] mx-auto px-6 sm:px-10 lg:px-16 py-12 animate-fade-in">
-      <div className="mb-12">
-        <p className="text-[9px] tracking-[0.2em] uppercase text-[#065084] mb-3">Complete your order</p>
-        <h1 className="font-display text-[36px] font-light text-[#1A2E24]">Checkout</h1>
-      </div>
+    <div className="shell pt-8">
+      <h1 className="type-display text-[44px] md:text-[56px]">Checkout</h1>
+      {!user && (
+        <p className="text-ink-2 mt-2">
+          No account needed. Already have one? <Link to="/login" className="text-brand font-semibold underline underline-offset-2">Sign in</Link>
+        </p>
+      )}
 
-      <form onSubmit={handleSubmit}>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-14">
-          <div className="lg:col-span-2 space-y-10">
+      <form onSubmit={submit} className="mt-8 grid lg:grid-cols-[1fr_400px] gap-8 items-start">
+        <div className="space-y-5">
+          <Step n={1} title="Where should we deliver?">
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label><span className="field-label">Full name</span><input required autoComplete="name" value={form.full_name} onChange={set('full_name')} className="field" /></label>
+              <label><span className="field-label">Mobile number</span><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="01XXXXXXXXX" value={form.phone} onChange={set('phone')} className="field" /><span className="field-hint block">We call this number before delivery.</span></label>
+              <label className="sm:col-span-2"><span className="field-label">Address</span><input required autoComplete="address-line1" placeholder="House, road, area" value={form.address_line1} onChange={set('address_line1')} className="field" /></label>
+              <label className="sm:col-span-2"><span className="field-label">Flat, floor or landmark <span className="font-normal text-ink-3">(optional)</span></span><input autoComplete="address-line2" value={form.address_line2} onChange={set('address_line2')} className="field" /></label>
+              <label><span className="field-label">City</span><input required autoComplete="address-level2" value={form.city} onChange={set('city')} className="field" /></label>
+              <label><span className="field-label">Postcode <span className="font-normal text-ink-3">(optional)</span></span><input inputMode="numeric" autoComplete="postal-code" placeholder="1207" value={form.postal_code} onChange={set('postal_code')} className="field" /></label>
+            </div>
+          </Step>
 
-            {/* Shipping */}
-            <section>
-              <p className="text-[9px] tracking-[0.2em] uppercase text-[#065084] mb-6">Shipping address</p>
-              <div className="grid grid-cols-2 gap-5">
-                <div className="col-span-2 sm:col-span-1">
-                  <label className={labelClass}>Full name *</label>
-                  <input required value={form.full_name} onChange={field('full_name')} className={inputClass} />
-                </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <label className={labelClass}>Phone *</label>
-                  <input required value={form.phone} onChange={field('phone')} className={inputClass} />
-                </div>
-                <div className="col-span-2">
-                  <label className={labelClass}>Address *</label>
-                  <input required value={form.address_line1} onChange={field('address_line1')} placeholder="House, Road, Area" className={inputClass} />
-                </div>
-                <div className="col-span-2">
-                  <label className={labelClass}>Address line 2 (optional)</label>
-                  <input value={form.address_line2} onChange={field('address_line2')} placeholder="Apartment, Floor" className={inputClass} />
-                </div>
-                <div>
-                  <label className={labelClass}>City *</label>
-                  <input required value={form.city} onChange={field('city')} className={inputClass} />
-                </div>
-                <div>
-                  <label className={labelClass}>Postal code</label>
-                  <input value={form.postal_code} onChange={field('postal_code')} className={inputClass} />
-                </div>
-              </div>
-            </section>
+          <Step n={2} title={`Send the ${taka(ADVANCE_AMOUNT)} advance`}>
+            <p className="text-ink-2 -mt-2 mb-4">Pick the wallet you'll pay from. The rest is paid in cash when your order arrives.</p>
+            <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Wallet">
+              {WALLETS.map(w => (
+                <label key={w.id} className={`relative h-14 rounded-xl border-[1.5px] grid place-items-center font-semibold cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 ${wallet === w.id ? 'border-brand bg-brand-soft text-brand' : 'border-line hover:border-ink-3'}`}>
+                  <input type="radio" name="wallet" value={w.id} checked={wallet === w.id} onChange={() => setWallet(w.id)} className="sr-only" />
+                  {w.name}
+                  {wallet === w.id && <Icon name="check" className="w-4 h-4 absolute top-1.5 right-1.5" strokeWidth={2.5} />}
+                </label>
+              ))}
+            </div>
+            <label className="block mt-5">
+              <span className="field-label">{walletName} transaction ID <span className="font-normal text-ink-3">(optional)</span></span>
+              <input value={trxId} onChange={e => setTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" className="field" />
+              <span className="field-hint block">{user ? "Don't have it yet? Place the order now and add it from the order page later." : "Don't have it yet? You can still place the order."}</span>
+            </label>
+          </Step>
 
-            {/* Payment */}
-            <section className="pt-8 border-t border-[#E0D8CE]">
-              <p className="text-[9px] tracking-[0.2em] uppercase text-[#065084] mb-6">Payment</p>
-              <div className="border border-[#065084]/40 p-5 bg-[#FAF7F2] mb-5">
-                <div className="flex items-start gap-3">
-                  <div className="w-4 h-4 border-2 border-[#065084] rounded-full mt-0.5 flex items-center justify-center flex-shrink-0">
-                    <div className="w-2 h-2 bg-[#065084] rounded-full" />
-                  </div>
-                  <div>
-                    <p className="text-[13px] font-medium text-[#1A2E24]">Advance + Cash on Delivery</p>
-                    <p className="text-[12px] text-[#7A7067] mt-0.5 font-light">Send ৳150 advance, pay the rest on delivery</p>
-                  </div>
+          <Step n={3} title="Anything we should know?">
+            <label className="block">
+              <span className="sr-only">Delivery note</span>
+              <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Best time to call, gate code, landmark… (optional)" className="field" />
+            </label>
+          </Step>
+        </div>
+
+        <aside className="lg:sticky lg:top-[140px] rounded-2xl bg-mist p-6">
+          <h2 className="font-bold text-[18px]">Your order</h2>
+          <ul className="mt-4 space-y-3">
+            {lines.map(l => (
+              <li key={l.product.id} className="flex items-center gap-3">
+                <div className="relative w-14 h-14 shrink-0 rounded-xl bg-white overflow-hidden">
+                  {l.product.image_url && <img src={assetUrl(l.product.image_url)} alt="" className="w-full h-full object-cover" />}
                 </div>
-              </div>
-              <div className="bg-[#FAF9F7] border border-[#E0D8CE] p-5 space-y-5">
-                <p className="text-[11px] tracking-[0.08em] uppercase text-[#065084]">Advance payment — ৳150</p>
-                <div>
-                  <label className={labelClass}>Send via</label>
-                  <select value={advanceMethod} onChange={e => setAdvanceMethod(e.target.value)} className={inputClass}>
-                    <option value="bkash">bKash</option>
-                    <option value="nagad">Nagad</option>
-                    <option value="rocket">Rocket</option>
-                  </select>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[15px] font-medium leading-snug line-clamp-2">{l.product.title}</p>
+                  <p className="text-[13px] text-ink-3 type-num">Qty {l.quantity}</p>
                 </div>
-                <div>
-                  <label className={labelClass}>Transaction ID (optional)</label>
-                  <input value={advanceTrxId} onChange={e => setAdvanceTrxId(e.target.value)} placeholder="TRX123456789" className={inputClass} />
-                </div>
-              </div>
-            </section>
-
-            {/* Notes */}
-            <section className="pt-8 border-t border-[#E0D8CE]">
-              <label className={labelClass}>Order notes (optional)</label>
-              <textarea
-                value={notes}
-                onChange={e => setNotes(e.target.value)}
-                rows={3}
-                className="w-full border border-[#E0D8CE] bg-[#FAF9F7] px-4 py-3 text-[13px] text-[#1A2E24] outline-none focus:border-[#065084] transition-colors resize-none placeholder:text-[#C8BFB3]"
-                placeholder="Delivery instructions, preferred time..."
-              />
-            </section>
-          </div>
-
-          {/* Summary */}
-          <div>
-            <div className="sticky top-[112px] border border-[#E0D8CE] bg-[#FAF9F7] p-7">
-              <p className="text-[9px] tracking-[0.2em] uppercase text-[#065084] mb-6">Order Summary</p>
-
-              <div className="space-y-4 mb-6 pb-6 border-b border-[#E0D8CE]">
-                {items.map(item => (
-                  <div key={item.product_id} className="flex items-center gap-3">
-                    <div className="relative w-11 h-14 bg-[#F2EDE5] flex-shrink-0 overflow-hidden">
-                      <img src={imgUrl(item.product.image_url)} alt="" className="absolute inset-0 w-full h-full object-cover" />
-                      <span className="absolute -top-1 -right-1 w-[16px] h-[16px] bg-[#065084] text-white text-[8px] font-bold rounded-full flex items-center justify-center">
-                        {item.quantity}
-                      </span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[12px] text-[#1A2E24] truncate leading-snug">{item.product.title}</p>
-                    </div>
-                    <span className="text-[12px] font-medium text-[#1A2E24] flex-shrink-0">
-                      ৳{(item.product.price * item.quantity).toLocaleString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="space-y-3 text-[13px] mb-6 pb-6 border-b border-[#E0D8CE]">
-                <div className="flex justify-between text-[#7A7067]">
-                  <span>Subtotal</span><span>৳{cartTotal.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between text-[#7A7067]">
-                  <span>Delivery</span><span>৳150</span>
-                </div>
-                <div className="flex justify-between text-[#065084]">
-                  <span>Advance due now</span><span>৳150</span>
-                </div>
-              </div>
-
-              <div className="flex justify-between mb-7">
-                <span className="text-[13px] font-medium text-[#1A2E24] uppercase tracking-[0.06em]">Total</span>
-                <span className="font-display text-[22px] font-light text-[#1A2E24]">৳{(cartTotal + 150).toLocaleString()}</span>
-              </div>
-
-              {error && <p className="text-[12px] text-red-500 mb-4">{error}</p>}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full h-[52px] bg-[#065084] text-[#FAF9F7] text-[11px] font-medium uppercase tracking-[0.12em] hover:bg-[#1B4332] transition-colors cursor-pointer disabled:opacity-40"
-              >
-                {loading ? 'Processing...' : 'Place Order'}
-              </button>
+                <p className="font-semibold type-num">{taka(l.product.price * l.quantity)}</p>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-5 pt-4 border-t border-line space-y-2 text-[15px] type-num">
+            <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd>{taka(subtotal)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-2">Delivery</dt><dd>{taka(DELIVERY_FEE)}</dd></div>
+            <div className="flex justify-between pt-2 border-t border-line text-[18px] font-bold"><dt>Total</dt><dd>{taka(total)}</dd></div>
+          </dl>
+          <div className="mt-4 grid grid-cols-2 gap-2 type-num">
+            <div className="rounded-xl bg-brand text-white p-3">
+              <p className="text-[13px] text-white/80">Pay now</p>
+              <p className="text-[20px] font-bold">{taka(ADVANCE_AMOUNT)}</p>
+            </div>
+            <div className="rounded-xl bg-white p-3">
+              <p className="text-[13px] text-ink-2">On delivery</p>
+              <p className="text-[20px] font-bold">{taka(total - ADVANCE_AMOUNT)}</p>
             </div>
           </div>
-        </div>
+
+          {error && <p role="alert" className="mt-4 rounded-xl bg-white border border-danger/30 text-danger p-3 text-[14px]">{error}</p>}
+
+          <button type="submit" disabled={submitting} className="btn btn-primary w-full h-14 text-[16px] mt-5">
+            {submitting ? 'Placing order…' : 'Place order'}
+          </button>
+        </aside>
       </form>
     </div>
   )

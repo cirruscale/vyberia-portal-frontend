@@ -1,264 +1,192 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuth } from '@/lib/context/AuthContext'
 import { useCart } from '@/lib/context/CartContext'
+import { useCategoryTree } from '@/lib/hooks/useCategoryTree'
+import { Icon } from '@/components/ui/Icon'
+import { MobileMenu } from './MobileMenu'
 
 export function Header() {
   const { user, logout } = useAuth()
-  const { cartCount } = useCart()
+  const { cartCount, openDrawer } = useCart()
+  const tree = useCategoryTree()
+  const [params] = useSearchParams()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const [search, setSearch] = useState(params.get('search') ?? '')
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [bounce, setBounce] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
+  const [bump, setBump] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
-  const navigate = useNavigate()
+
+  useEffect(() => { setSearch(params.get('search') ?? '') }, [params])
 
   useEffect(() => {
-    const handler = () => { setBounce(true); setTimeout(() => setBounce(false), 300) }
-    window.addEventListener('cart-updated', handler)
-    return () => window.removeEventListener('cart-updated', handler)
-  }, [])
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10)
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    const onAdd = () => { setBump(true); setTimeout(() => setBump(false), 350) }
+    window.addEventListener('cart-updated', onAdd)
+    return () => window.removeEventListener('cart-updated', onAdd)
   }, [])
 
   useEffect(() => {
     if (!menuOpen) return
-    const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    const close = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
   }, [menuOpen])
 
-  useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : ''
-    return () => { document.body.style.overflow = '' }
-  }, [mobileOpen])
-
-  useEffect(() => {
-    if (searchOpen) searchRef.current?.focus()
-  }, [searchOpen])
-
-  const handleSearch = (e: React.FormEvent) => {
+  const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (search.trim()) {
-      navigate(`/products?search=${encodeURIComponent(search.trim())}`)
-      setSearch('')
-      setSearchOpen(false)
-      setMobileOpen(false)
-    }
+    const q = search.trim()
+    navigate(q ? `/products?search=${encodeURIComponent(q)}` : '/products')
   }
+
+  const activeCat = params.get('category_id')
+  const onProducts = pathname === '/products'
 
   return (
     <>
-<header
-        className={`sticky top-0 z-40 transition-all duration-500 ${
-          scrolled
-            ? 'bg-[#FAF9F7]/95 backdrop-blur-md border-b border-[#E0D8CE]'
-            : 'bg-[#FAF9F7] border-b border-transparent'
-        }`}
-      >
-        <div className="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16">
-          <div className="flex items-center h-[68px] relative">
+      <div className="band-luxe text-[13px] tracking-[0.01em]">
+        <div className="shell flex items-center justify-center gap-2 h-9 text-center">
+          <Icon name="cash" className="w-4 h-4 shrink-0 text-brass" />
+          <span className="hidden sm:inline">Pay ৳150 by bKash, Nagad or Rocket to confirm. Pay the rest in cash when it arrives.</span>
+          <span className="sm:hidden">Pay ৳150 to confirm, the rest on delivery</span>
+        </div>
+      </div>
 
-            {/* Left: mobile trigger + desktop logo */}
-            <div className="flex items-center gap-4 flex-1">
-              <button
-                onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-2 cursor-pointer text-[#0C0B0A] hover:text-[#065084] transition-colors"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" d="M4 7h16M4 12h10" />
-                </svg>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-line">
+        <div className="shell flex items-center gap-3 md:gap-6 h-[68px]">
+          <button onClick={() => setMobileOpen(true)} className="lg:hidden -ml-2 p-2 rounded-lg hover:bg-mist cursor-pointer" aria-label="Open menu">
+            <Icon name="menu" className="w-6 h-6" />
+          </button>
+
+          <Link to="/" className="type-wordmark text-[26px] text-brand shrink-0" aria-label="Vyberia home">
+            vyberia
+          </Link>
+
+          <form onSubmit={submit} role="search" className="hidden md:flex flex-1 max-w-[640px] mx-auto">
+            <label htmlFor="site-search" className="sr-only">Search products</label>
+            <div className="relative flex-1">
+              <Icon name="search" className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none" />
+              <input
+                id="site-search"
+                name="search"
+                type="search"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search phones, laptops, sarees, serums…"
+                className="w-full h-11 pl-11 pr-28 rounded-xl bg-mist border-[1.5px] border-transparent text-[15px] outline-none focus:bg-white focus:border-brand transition-colors placeholder:text-ink-3"
+              />
+              <button type="submit" className="absolute right-1 top-1 bottom-1 px-4 rounded-[9px] bg-brand text-white text-[14px] font-semibold hover:bg-brand-deep cursor-pointer">
+                Search
               </button>
-              <Link to="/" className="hidden lg:block">
-                <span className="font-display text-[22px] font-light text-[#0C0B0A] uppercase" style={{ letterSpacing: '0.3em' }}>
-                  Vyberia
-                </span>
-              </Link>
             </div>
+          </form>
 
-            {/* Center: mobile logo + desktop nav */}
-            <div className="absolute left-1/2 -translate-x-1/2 flex items-center">
-              {/* Mobile logo */}
-              <Link to="/" className="lg:hidden">
-                <span className="font-display text-[20px] font-light text-[#0C0B0A] uppercase" style={{ letterSpacing: '0.28em' }}>
-                  Vyberia
-                </span>
-              </Link>
-              {/* Desktop nav */}
-              <nav className="hidden lg:flex items-center gap-9">
-                <Link to="/products?sort_by=newest" className="link-gold text-[11px] font-medium tracking-[0.12em] uppercase text-[#0C0B0A] hover:text-[#065084] transition-colors">New Arrivals</Link>
-                <Link to="/products?sort_by=trending" className="link-gold text-[11px] font-medium tracking-[0.12em] uppercase text-[#0C0B0A] hover:text-[#065084] transition-colors">Trending</Link>
-                <Link to="/products" className="link-gold text-[11px] font-medium tracking-[0.12em] uppercase text-[#0C0B0A] hover:text-[#065084] transition-colors">Collections</Link>
-                <Link to="/products?sort_by=price_asc" className="link-gold text-[11px] font-medium tracking-[0.12em] uppercase text-[#0C0B0A] hover:text-[#065084] transition-colors">Shop All</Link>
-              </nav>
-            </div>
-
-            {/* Right: actions */}
-            <div className="flex items-center gap-0.5 flex-1 justify-end">
-              <button
-                onClick={() => setSearchOpen(!searchOpen)}
-                className="p-2.5 cursor-pointer text-[#0C0B0A] hover:text-[#065084] transition-colors"
-                title="Search"
-              >
-                <svg className="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                </svg>
-              </button>
-
-              <Link to="/cart" className="relative p-2.5 text-[#0C0B0A] hover:text-[#065084] transition-colors" title="Cart">
-                <svg className="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z" />
-                </svg>
-                {cartCount > 0 && (
-                  <span
-                    className={`absolute top-1.5 right-1.5 bg-[#065084] text-white text-[8px] font-semibold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5 ${bounce ? 'animate-cart-pop' : ''}`}
-                  >
-                    {cartCount > 99 ? '99+' : cartCount}
+          <nav className="flex items-center gap-1 ml-auto md:ml-0" aria-label="Account">
+            {user ? (
+              <div className="relative" ref={menuRef}>
+                <button
+                  onClick={() => setMenuOpen(o => !o)}
+                  aria-expanded={menuOpen}
+                  className="flex items-center gap-2 h-11 px-2 md:px-3 rounded-xl hover:bg-mist cursor-pointer"
+                >
+                  <span className="w-8 h-8 rounded-full bg-brand-soft text-brand grid place-items-center text-[14px] font-bold">
+                    {user.name?.[0]?.toUpperCase() ?? 'U'}
                   </span>
-                )}
-              </Link>
-
-              {user ? (
-                <div className="relative" ref={menuRef}>
-                  <button
-                    onClick={() => setMenuOpen(!menuOpen)}
-                    className="p-2.5 cursor-pointer text-[#0C0B0A] hover:text-[#065084] transition-colors"
-                  >
-                    <svg className="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                    </svg>
-                  </button>
-                  {menuOpen && (
-                    <div className="absolute right-0 mt-3 w-56 bg-[#FAF9F7] border border-[#E0D8CE] shadow-[0_12px_40px_rgba(12,11,10,0.1)] animate-scale-in origin-top-right">
-                      <div className="px-5 py-4 border-b border-[#E0D8CE]">
-                        <p className="text-[13px] font-medium text-[#0C0B0A]">{user.name}</p>
-                        <p className="text-[11px] text-[#7A7067] truncate mt-0.5">{user.email || user.phone}</p>
-                      </div>
-                      <div className="py-1.5">
-                        <Link to="/profile" className="block px-5 py-2.5 text-[12px] tracking-[0.04em] text-[#0C0B0A] hover:bg-[#F2EDE5] hover:text-[#065084] transition-colors" onClick={() => setMenuOpen(false)}>Profile</Link>
-                        <Link to="/orders" className="block px-5 py-2.5 text-[12px] tracking-[0.04em] text-[#0C0B0A] hover:bg-[#F2EDE5] hover:text-[#065084] transition-colors" onClick={() => setMenuOpen(false)}>Orders</Link>
-                      </div>
-                      <div className="border-t border-[#E0D8CE] py-1.5">
-                        <button onClick={() => { logout(); setMenuOpen(false) }} className="block w-full text-left px-5 py-2.5 text-[12px] tracking-[0.04em] text-red-500 hover:bg-red-50 transition-colors cursor-pointer">Sign out</button>
-                      </div>
+                  <span className="hidden lg:block text-[14px] font-medium max-w-[120px] truncate">{user.name.split(' ')[0]}</span>
+                </button>
+                {menuOpen && (
+                  <div className="absolute right-0 mt-2 w-60 bg-white border border-line rounded-2xl shadow-[0_16px_40px_-12px_rgba(20,30,26,0.25)] p-2 animate-pop-in">
+                    <div className="px-3 py-2.5">
+                      <p className="text-[15px] font-semibold truncate">{user.name}</p>
+                      <p className="text-[13px] text-ink-3 truncate">{user.phone || user.email}</p>
                     </div>
-                  )}
-                </div>
-              ) : (
-                <Link to="/login" className="p-2.5 text-[#0C0B0A] hover:text-[#065084] transition-colors">
-                  <svg className="w-[17px] h-[17px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-                  </svg>
-                </Link>
+                    <Link to="/orders" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-mist text-[15px]"><Icon name="box" className="w-[18px] h-[18px] text-ink-3" />My orders</Link>
+                    <Link to="/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-mist text-[15px]"><Icon name="user" className="w-[18px] h-[18px] text-ink-3" />Profile</Link>
+                    <button onClick={() => { logout(); setMenuOpen(false) }} className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-mist text-[15px] text-danger cursor-pointer">Sign out</button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link to="/login" aria-label="Sign in" className="flex items-center gap-2 h-11 px-2 md:px-3 rounded-xl hover:bg-mist text-[15px] font-medium">
+                <Icon name="user" className="w-[22px] h-[22px]" />
+                <span className="hidden lg:inline">Sign in</span>
+              </Link>
+            )}
+
+            <button
+              onClick={openDrawer}
+              className="relative flex items-center gap-2 h-11 px-2 md:px-3 rounded-xl hover:bg-mist cursor-pointer"
+              aria-label={`Cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`}
+            >
+              <Icon name="bag" className="w-[22px] h-[22px]" />
+              <span className="hidden lg:inline text-[15px] font-medium">Cart</span>
+              {cartCount > 0 && (
+                <span className={`absolute top-1 left-6 lg:static min-w-[20px] h-5 px-1.5 rounded-full bg-brass text-ink text-[12px] font-bold grid place-items-center type-num ${bump ? 'animate-badge-bump' : ''}`}>
+                  {cartCount > 99 ? '99+' : cartCount}
+                </span>
               )}
-            </div>
-          </div>
+            </button>
+          </nav>
         </div>
 
-        {/* Search drawer */}
-        {searchOpen && (
-          <div className="border-t border-[#E0D8CE] animate-fade-in bg-[#FAF9F7]">
-            <div className="max-w-[1440px] mx-auto px-6 sm:px-10 lg:px-16 py-5">
-              <form onSubmit={handleSearch} className="flex items-center gap-4">
-                <svg className="w-4 h-4 text-[#065084] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                </svg>
-                <input
-                  ref={searchRef}
-                  type="text"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder="Search for products, categories..."
-                  className="flex-1 text-[14px] bg-transparent border-none outline-none placeholder:text-[#C8BFB3] text-[#0C0B0A]"
-                />
-                <button type="button" onClick={() => setSearchOpen(false)} className="text-[11px] tracking-[0.1em] uppercase text-[#7A7067] hover:text-[#0C0B0A] cursor-pointer transition-colors">Close</button>
-              </form>
-            </div>
+        {/* mobile search */}
+        <form onSubmit={submit} role="search" className="md:hidden shell pb-3">
+          <div className="relative">
+            <Icon name="search" className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3 pointer-events-none" />
+            <input
+              type="search"
+              name="search"
+              aria-label="Search products"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search Vyberia"
+              className="w-full h-11 pl-11 pr-4 rounded-xl bg-mist text-[15px] outline-none border-[1.5px] border-transparent focus:bg-white focus:border-brand"
+            />
           </div>
-        )}
+        </form>
+
+        {/* category rail */}
+        <div className="hidden lg:block border-t border-line">
+          <nav className="shell flex items-center gap-1 h-12 text-[15px]" aria-label="Categories">
+            <NavLink
+              to="/products"
+              className={() => `px-3 h-9 grid place-items-center rounded-lg font-medium ${onProducts && !activeCat && !params.get('subcategory_id') ? 'bg-brand-soft text-brand' : 'hover:bg-mist'}`}
+            >
+              All products
+            </NavLink>
+            {tree.map(cat => (
+              <div key={cat.id} className="relative group">
+                <Link
+                  to={`/products?category_id=${cat.id}`}
+                  className={`px-3 h-9 flex items-center gap-1 rounded-lg ${activeCat === cat.id ? 'bg-brand-soft text-brand font-medium' : 'hover:bg-mist'}`}
+                >
+                  {cat.name}
+                  {!!cat.subcategories?.length && <Icon name="chevronDown" className="w-3.5 h-3.5 text-ink-3" />}
+                </Link>
+                {!!cat.subcategories?.length && (
+                  <div className="absolute left-0 top-full pt-1 hidden group-hover:block group-focus-within:block z-10">
+                    <div className="w-56 bg-white border border-line rounded-xl shadow-[0_16px_40px_-12px_rgba(20,30,26,0.25)] p-1.5">
+                      {cat.subcategories.map(sub => (
+                        <Link key={sub.id} to={`/products?subcategory_id=${sub.id}`} className="block px-3 py-2 rounded-lg hover:bg-mist text-[14px]">
+                          {sub.name}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+            <Link to="/products?sort_by=trending" className="ml-auto px-3 h-9 grid place-items-center rounded-lg hover:bg-mist text-brand font-medium">
+              Trending this week
+            </Link>
+          </nav>
+        </div>
       </header>
 
-      {/* Mobile menu */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-[#1A2E24]/30 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-full max-w-[340px] bg-[#FAF9F7] animate-slide-in-panel flex flex-col">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-[#E0D8CE]">
-              <span className="font-display text-[20px] font-light tracking-[0.25em] uppercase">Vyberia</span>
-              <button onClick={() => setMobileOpen(false)} className="p-1 cursor-pointer text-[#0C0B0A] hover:text-[#065084] transition-colors">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            <div className="px-6 py-4 border-b border-[#E0D8CE]">
-              <form onSubmit={handleSearch}>
-                <div className="flex items-center gap-3 border border-[#E0D8CE] px-4 py-3 bg-[#F2EDE5]">
-                  <svg className="w-3.5 h-3.5 text-[#065084] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                  </svg>
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    placeholder="Search..."
-                    className="flex-1 text-[13px] bg-transparent outline-none placeholder:text-[#C8BFB3]"
-                  />
-                </div>
-              </form>
-            </div>
-
-            <nav className="flex-1 px-6 py-4 space-y-0.5">
-              {[
-                { to: '/', label: 'Home' },
-                { to: '/products?sort_by=newest', label: 'New Arrivals' },
-                { to: '/products?sort_by=trending', label: 'Trending' },
-                { to: '/products', label: 'Collections' },
-                { to: '/orders', label: 'My Orders' },
-              ].map(item => (
-                <Link
-                  key={item.label}
-                  to={item.to}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex items-center justify-between py-4 text-[13px] tracking-[0.06em] uppercase text-[#0C0B0A] hover:text-[#065084] border-b border-[#E0D8CE]/60 transition-colors"
-                >
-                  {item.label}
-                  <svg className="w-3 h-3 text-[#C8BFB3]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </Link>
-              ))}
-            </nav>
-
-            <div className="px-6 py-5 border-t border-[#E0D8CE]">
-              {user ? (
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-[13px] font-medium text-[#0C0B0A]">{user.name}</p>
-                    <p className="text-[11px] text-[#7A7067] mt-0.5">{user.email || user.phone}</p>
-                  </div>
-                  <button onClick={() => { logout(); setMobileOpen(false) }} className="text-[11px] tracking-[0.08em] uppercase text-red-500 cursor-pointer">Sign out</button>
-                </div>
-              ) : (
-                <div className="flex gap-3">
-                  <Link to="/login" onClick={() => setMobileOpen(false)} className="flex-1 text-center py-3.5 text-[11px] tracking-[0.1em] uppercase font-medium border border-[#065084] text-[#065084] hover:bg-[#065084] hover:text-[#FAF9F7] transition-colors">Sign in</Link>
-                  <Link to="/register" onClick={() => setMobileOpen(false)} className="flex-1 text-center py-3.5 text-[11px] tracking-[0.1em] uppercase font-medium bg-[#065084] text-[#FAF9F7] hover:bg-[#1B4332] transition-colors">Register</Link>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {mobileOpen && <MobileMenu tree={tree} onClose={() => setMobileOpen(false)} />}
     </>
   )
 }

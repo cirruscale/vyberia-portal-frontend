@@ -1,123 +1,77 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Product } from '@/lib/types'
 import { useCart } from '@/lib/context/CartContext'
-import GuestCheckoutModal from '@/components/product/GuestCheckoutModal'
+import { PriceTag } from '@/components/ui/PriceTag'
+import { Icon } from '@/components/ui/Icon'
+import { assetUrl } from '@/lib/format'
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
-
-function productImageUrl(url?: string): string {
-  if (!url) return 'https://placehold.co/480x600/F2EDE5/C8BFB3?text=+'
-  if (url.startsWith('http')) return url
-  return `${BASE_URL}${url}`
-}
-
-export function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
+export function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart()
-  const [added, setAdded] = useState(false)
-  const [buyNowOpen, setBuyNowOpen] = useState(false)
-
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    addItem(product, 1)
-    setAdded(true)
-    setTimeout(() => setAdded(false), 1800)
-  }
-
-  const handleBuyNow = (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setBuyNowOpen(true)
-  }
-
   const outOfStock = product.stock_quantity === 0
+  const lowStock = !outOfStock && product.stock_quantity <= 10
+  const img = assetUrl(product.image_url)
+  const href = `/products/${product.slug}`
 
   return (
-    <>
-      <div
-        className="group animate-card-enter"
-        style={{ animationDelay: `${index * 55}ms` }}
-      >
-        {/* Image container */}
-        <Link
-          to={`/products/${product.slug}`}
-          className="block relative aspect-[3/4] bg-[#F2EDE5] overflow-hidden mb-4 img-hover"
-        >
+    <article className="group flex flex-col">
+      <div className="relative">
+      <Link to={href} className="relative block aspect-[4/5] rounded-2xl bg-mist overflow-hidden" tabIndex={-1} aria-hidden="true">
+        {img && (
           <img
-            src={productImageUrl(product.image_url)}
-            alt={product.title}
-            className="absolute inset-0 w-full h-full object-cover"
+            src={img}
+            alt=""
+            loading="lazy"
+            className={`absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] ${outOfStock ? 'opacity-50 grayscale' : ''}`}
           />
-
-          {/* Gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0C0B0A]/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-
-          {/* Badges */}
-          <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-            {product.is_trending && !outOfStock && (
-              <span className="bg-[#065084] text-[#FAF9F7] text-[9px] font-medium px-2.5 py-1 uppercase tracking-[0.1em]">
-                Trending
-              </span>
-            )}
-            {outOfStock && (
-              <span className="bg-[#FAF9F7]/90 text-[#0C0B0A] text-[9px] font-medium px-2.5 py-1 uppercase tracking-[0.1em]">
-                Sold Out
-              </span>
-            )}
-          </div>
-
-          {/* Quick actions */}
-          {!outOfStock && (
-            <div className="absolute inset-x-0 bottom-0 p-3.5 translate-y-full group-hover:translate-y-0 transition-transform duration-400 ease-[cubic-bezier(0.16,1,0.3,1)]">
-              <div className="flex gap-2">
-                <button
-                  onClick={handleAddToCart}
-                  disabled={added}
-                  className="flex-1 bg-[#065084] text-[#FAF9F7] text-[11px] font-semibold py-4 uppercase tracking-[0.1em] hover:bg-[#1B4332] transition-colors cursor-pointer"
-                >
-                  {added ? (
-                    <span className="flex items-center justify-center gap-1.5">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                      </svg>
-                      Added
-                    </span>
-                  ) : 'Add to Cart'}
-                </button>
-                <button
-                  onClick={handleBuyNow}
-                  className="flex-1 bg-[#065084] text-[#FAF9F7] text-[11px] font-semibold py-4 uppercase tracking-[0.1em] hover:bg-[#1B4332] transition-colors cursor-pointer"
-                >
-                  Buy Now
-                </button>
-              </div>
-            </div>
-          )}
-        </Link>
-
-        {/* Product info */}
-        <Link to={`/products/${product.slug}`} className="block">
-          {product.category?.name && (
-            <p className="text-[9px] tracking-[0.14em] uppercase text-[#065084] mb-1.5">
-              {product.category.name}
-            </p>
-          )}
-          <h3 className="text-[13px] font-normal text-[#0C0B0A] leading-snug line-clamp-1 mb-2 hover:text-[#065084] transition-colors">
-            {product.title}
-          </h3>
-          <p className="text-[13px] font-medium text-[#0C0B0A] tracking-[-0.01em]">
-            ৳{product.price.toLocaleString()}
-          </p>
-        </Link>
+        )}
+        {product.is_trending && !outOfStock && (
+          <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-full bg-white/90 backdrop-blur text-ink text-[12px] font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-brass" />Trending
+          </span>
+        )}
+        {outOfStock && (
+          <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-ink text-white text-[12px] font-medium">Sold out</span>
+        )}
+      </Link>
+      <button
+        onClick={() => addItem(product, 1)}
+        disabled={outOfStock}
+        className="absolute right-3 bottom-3 w-10 h-10 rounded-full bg-white text-brand shadow-[0_2px_10px_rgb(14_12_10/0.18)] grid place-items-center hover:bg-brand hover:text-white transition-colors cursor-pointer disabled:hidden"
+        aria-label={outOfStock ? `${product.title} is sold out` : `Add ${product.title} to cart`}
+      >
+        <Icon name="plus" className="w-5 h-5" strokeWidth={2.2} />
+      </button>
       </div>
 
-      <GuestCheckoutModal
-        product={product}
-        initialQty={1}
-        isOpen={buyNowOpen}
-        onClose={() => setBuyNowOpen(false)}
-      />
-    </>
+      <div className="pt-3.5 flex-1 flex flex-col">
+        {product.subcategory?.name || product.category?.name ? (
+          <p className="text-[13px] text-ink-3">{product.subcategory?.name ?? product.category?.name}</p>
+        ) : null}
+        <h3 className="mt-0.5 text-[15px] font-medium leading-snug line-clamp-2">
+          <Link to={href} className="hover:text-brand">{product.title}</Link>
+        </h3>
+        {lowStock && <p className="text-[13px] text-danger mt-1">Only {product.stock_quantity} left</p>}
+        <div className="mt-auto pt-3">
+          <PriceTag amount={product.price} />
+        </div>
+      </div>
+    </article>
   )
+}
+
+export function ProductCardSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="aspect-[4/5] rounded-2xl skeleton-shimmer" />
+      <div className="pt-3 space-y-2">
+        <div className="h-3 w-1/3 rounded skeleton-shimmer" />
+        <div className="h-4 w-4/5 rounded skeleton-shimmer" />
+        <div className="h-7 w-24 rounded skeleton-shimmer mt-3" />
+      </div>
+    </div>
+  )
+}
+
+export function ProductGrid({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  return <div className={`grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8 md:gap-x-6 md:gap-y-10 ${className}`}>{children}</div>
 }

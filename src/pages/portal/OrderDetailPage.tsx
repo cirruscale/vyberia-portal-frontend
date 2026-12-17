@@ -3,39 +3,19 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { orders } from '@/lib/api/orders'
 import { useAuth } from '@/lib/context/AuthContext'
 import { OrderStatusBadge, AdvanceStatusBadge } from '@/components/ui/Badge'
+import { OrderProgress } from '@/components/order/OrderProgress'
+import { Icon } from '@/components/ui/Icon'
+import { FormError } from '@/components/layout/AuthShell'
+import { taka } from '@/lib/format'
 import type { Order, ShippingAddress } from '@/lib/types'
 
-const inputClass = 'w-full border border-[#E0D8CE] bg-[#FAF9F7] px-4 py-2.5 text-[13px] text-[#1A2E24] outline-none focus:border-[#065084] transition-colors'
-const labelClass = 'block text-[10px] tracking-[0.1em] uppercase text-[#7A7067] mb-1.5'
-
-function SuccessBanner({ orderId }: { orderId: string }) {
-  const [searchParams] = useSearchParams()
-  const success = searchParams.get('success')
-  const [order, setOrder] = useState<Order | null>(null)
-
-  useEffect(() => {
-    if (success) orders.get(orderId).then(r => { if (r.data) setOrder(r.data) })
-  }, [success, orderId])
-
-  if (!success) return null
-  return (
-    <div className="mb-8 bg-[#F0FAF3] border border-[#B8DFC4] p-5 flex items-center gap-4 animate-fade-in">
-      <div className="w-8 h-8 bg-[#6BAF7A] flex items-center justify-center flex-shrink-0">
-        <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-        </svg>
-      </div>
-      <div>
-        <p className="text-[13px] font-medium text-[#2A5A35]">Order placed successfully!</p>
-        {order && <p className="text-[12px] text-[#4A8A5A] mt-0.5">Order number: {order.order_number}</p>}
-      </div>
-    </div>
-  )
-}
+const WALLETS: Record<string, string> = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' }
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const { user } = useAuth()
+  const [params] = useSearchParams()
+  const justPlaced = params.get('success') === '1'
+  const { user, loading: authLoading } = useAuth()
   const [order, setOrder] = useState<Order | null>(null)
   const [loading, setLoading] = useState(true)
   const [cancelling, setCancelling] = useState(false)
@@ -43,41 +23,36 @@ export default function OrderDetailPage() {
   const [editingAddress, setEditingAddress] = useState(false)
   const [addrForm, setAddrForm] = useState<ShippingAddress | null>(null)
   const [savingAddr, setSavingAddr] = useState(false)
-  const [addrMsg, setAddrMsg] = useState('')
+  const [addrErr, setAddrErr] = useState('')
+  const [addrOk, setAddrOk] = useState('')
 
   const [editingPayment, setEditingPayment] = useState(false)
-  const [payMethod, setPayMethod] = useState<string>('cash_on_delivery')
+  const [payMethod, setPayMethod] = useState<string>('delivery_advance_cod')
   const [payAdvanceMethod, setPayAdvanceMethod] = useState('bkash')
   const [payTrxId, setPayTrxId] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
-  const [payMsg, setPayMsg] = useState('')
+  const [payErr, setPayErr] = useState('')
+  const [payOk, setPayOk] = useState('')
 
-  const load = () => {
-    if (!id) return
-    orders.get(id).then(r => { if (r.data) setOrder(r.data) }).finally(() => setLoading(false))
-  }
-
-  useEffect(() => { if (user) load() }, [user, id])
+  useEffect(() => {
+    if (!user || !id) { if (!authLoading) setLoading(false); return }
+    orders.get(id).then(r => setOrder(r.data ?? null)).catch(() => setOrder(null)).finally(() => setLoading(false))
+  }, [user, id, authLoading])
 
   const handleCancel = async () => {
-    if (!id || !confirm('Cancel this order?')) return
+    if (!id || !confirm('Cancel this order? This cannot be undone.')) return
     setCancelling(true)
     try { const res = await orders.cancel(id); if (res.data) setOrder(res.data) } finally { setCancelling(false) }
-  }
-
-  const openEditAddress = () => {
-    if (!order) return
-    setAddrForm({ ...order.shipping_address }); setAddrMsg(''); setEditingAddress(true)
   }
 
   const handleSaveAddress = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!id || !addrForm) return
-    setSavingAddr(true); setAddrMsg('')
+    setSavingAddr(true); setAddrErr(''); setAddrOk('')
     try {
       const res = await orders.updateShippingAddress(id, addrForm)
-      if (res.data) { setOrder(res.data); setEditingAddress(false); setAddrMsg('Address updated.') }
-    } catch (err: unknown) { setAddrMsg(err instanceof Error ? err.message : 'Failed to update address') }
+      if (res.data) { setOrder(res.data); setEditingAddress(false); setAddrOk('Address saved.') }
+    } catch (err) { setAddrErr(err instanceof Error ? err.message : 'We could not save the address.') }
     finally { setSavingAddr(false) }
   }
 
@@ -86,222 +61,185 @@ export default function OrderDetailPage() {
     setPayMethod(order.payment_method)
     setPayAdvanceMethod(order.advance_payment_method || 'bkash')
     setPayTrxId(order.advance_transaction_id || '')
-    setPayMsg(''); setEditingPayment(true)
+    setPayErr(''); setPayOk(''); setEditingPayment(true)
   }
 
   const handleSavePayment = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!id) return
-    setSavingPayment(true); setPayMsg('')
+    setSavingPayment(true); setPayErr(''); setPayOk('')
     try {
       const res = await orders.updatePaymentDetails(id, {
         payment_method: payMethod as Order['payment_method'],
         advance_payment_method: payAdvanceMethod,
-        advance_transaction_id: payTrxId
+        advance_transaction_id: payTrxId,
       })
-      if (res.data) { setOrder(res.data); setEditingPayment(false); setPayMsg('Payment details updated.') }
-    } catch (err: unknown) { setPayMsg(err instanceof Error ? err.message : 'Failed to update payment') }
+      if (res.data) { setOrder(res.data); setEditingPayment(false); setPayOk('Payment details saved.') }
+    } catch (err) { setPayErr(err instanceof Error ? err.message : 'We could not save the payment details.') }
     finally { setSavingPayment(false) }
   }
 
-  if (loading) return (
-    <div className="max-w-[680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 space-y-5">
-      <div className="h-3 skeleton-shimmer w-32" />
-      <div className="h-8 skeleton-shimmer w-56" />
-      <div className="border border-[#E0D8CE] p-8 h-40 skeleton-shimmer" />
+  if (authLoading || loading) return (
+    <div className="shell max-w-[860px] pt-8 space-y-4">
+      <div className="h-12 w-64 rounded skeleton-shimmer" />
+      <div className="h-24 rounded-2xl skeleton-shimmer" />
+      <div className="h-64 rounded-2xl skeleton-shimmer" />
+    </div>
+  )
+
+  if (!user) return (
+    <div className="shell py-24 text-center">
+      <h1 className="type-display text-[44px]">Sign in to see this order</h1>
+      <Link to="/login" className="btn btn-primary mt-6">Sign in</Link>
     </div>
   )
 
   if (!order) return (
-    <div className="max-w-[680px] mx-auto px-6 sm:px-8 lg:px-12 py-24 text-center">
-      <p className="font-display text-[22px] font-light text-[#7A7067]">Order not found.</p>
+    <div className="shell py-24 text-center">
+      <h1 className="type-display text-[44px]">We couldn't find that order</h1>
+      <Link to="/orders" className="btn btn-primary mt-6">See all orders</Link>
     </div>
   )
 
-  const ghost = 'h-[38px] px-5 border border-[#E0D8CE] text-[11px] tracking-[0.08em] uppercase text-[#7A7067] hover:border-[#065084] hover:text-[#065084] transition-colors cursor-pointer bg-transparent'
-  const ghostSm = 'h-[34px] px-4 border border-[#E0D8CE] text-[10px] tracking-[0.08em] uppercase text-[#7A7067] hover:border-[#065084] hover:text-[#065084] transition-colors cursor-pointer bg-transparent'
-  const primary = 'h-[38px] px-5 bg-[#065084] text-[#FAF9F7] text-[11px] tracking-[0.08em] uppercase hover:bg-[#1B4332] transition-colors cursor-pointer disabled:opacity-40'
+  const a = order.shipping_address
+  const pending = order.status === 'pending'
+  const needsTrx = order.payment_method === 'delivery_advance_cod' && !order.advance_transaction_id && order.advance_payment_status !== 'verified'
+  const card = 'rounded-2xl border border-line p-5 sm:p-6'
+  const editBtn = 'text-[15px] font-semibold text-brand hover:underline underline-offset-2 cursor-pointer'
 
   return (
-    <div className="max-w-[680px] mx-auto px-6 sm:px-8 lg:px-12 py-12 animate-fade-in">
-      {id && <SuccessBanner orderId={id} />}
+    <div className="shell max-w-[860px] pt-8">
+      {justPlaced && (
+        <div role="status" className="mb-6 rounded-2xl bg-leaf text-white p-5 flex items-center gap-4">
+          <span className="w-10 h-10 rounded-full bg-white/20 grid place-items-center shrink-0"><Icon name="check" className="w-5 h-5 animate-checkmark" strokeWidth={2.6} /></span>
+          <div>
+            <p className="font-bold text-[17px]">Order placed</p>
+            <p className="text-white/85 text-[15px]">We'll call {a.phone} to confirm before delivery.</p>
+          </div>
+        </div>
+      )}
 
-      {/* Back */}
-      <Link to="/orders" className="inline-flex items-center gap-2 text-[11px] tracking-[0.08em] uppercase text-[#7A7067] hover:text-[#065084] transition-colors mb-10">
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-        </svg>
-        All Orders
+      <Link to="/orders" className="inline-flex items-center gap-1 text-[15px] text-ink-3 hover:text-ink mb-4">
+        <Icon name="chevronLeft" className="w-4 h-4" />All orders
       </Link>
 
-      {/* Header */}
-      <div className="flex items-start justify-between mb-10 pb-8 border-b border-[#E0D8CE]">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[9px] tracking-[0.2em] uppercase text-[#065084] mb-2">Order</p>
-          <h1 className="font-display text-[28px] font-light text-[#1A2E24]">{order.order_number}</h1>
-          <p className="text-[12px] text-[#7A7067] mt-1">
-            {new Date(order.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
+          <h1 className="type-display text-[40px] md:text-[52px] type-num">{order.order_number}</h1>
+          <p className="text-ink-3 mt-1">Placed {new Date(order.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
         </div>
         <OrderStatusBadge status={order.status} />
       </div>
 
-      {/* Items */}
-      <section className="mb-8 pb-8 border-b border-[#E0D8CE]">
-        <p className="text-[9px] tracking-[0.2em] uppercase text-[#065084] mb-5">Items</p>
-        <div className="space-y-3">
-          {order.items.map(item => (
-            <div key={item.id} className="flex justify-between items-start text-[13px] py-2">
-              <span className="text-[#1A2E24]">
-                {item.product_title}
-                <span className="text-[#065084] ml-2">× {item.quantity}</span>
-              </span>
-              <span className="font-medium text-[#1A2E24] ml-4 flex-shrink-0">৳{item.subtotal.toLocaleString()}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-5 pt-5 border-t border-[#E0D8CE] space-y-2.5 text-[13px]">
-          <div className="flex justify-between text-[#7A7067]">
-            <span>Subtotal</span><span>৳{order.subtotal_amount.toLocaleString()}</span>
-          </div>
-          <div className="flex justify-between text-[#7A7067]">
-            <span>Delivery</span><span>৳{order.delivery_fee.toLocaleString()}</span>
-          </div>
-          <div className="flex justify-between font-medium text-[#1A2E24] pt-3 border-t border-[#E0D8CE]">
-            <span>Total</span>
-            <span className="font-display text-[18px] font-light">৳{order.total_amount.toLocaleString()}</span>
-          </div>
-        </div>
-      </section>
+      <div className={`${card} mt-6`}><OrderProgress status={order.status} /></div>
 
-      {/* Shipping */}
-      <section className="mb-8 pb-8 border-b border-[#E0D8CE]">
-        <div className="flex items-center justify-between mb-5">
-          <p className="text-[9px] tracking-[0.2em] uppercase text-[#065084]">Shipping address</p>
-          {order.status === 'pending' && !editingAddress && (
-            <button onClick={openEditAddress} className={ghostSm}>Edit</button>
-          )}
+      {needsTrx && pending && !editingPayment && (
+        <div className="mt-4 rounded-2xl bg-brass/20 border border-brass p-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[15px]"><strong>Add your transaction ID</strong> so we can confirm your {taka(order.delivery_advance_amount)} advance.</p>
+          <button onClick={openEditPayment} className="btn btn-primary h-10">Add transaction ID</button>
         </div>
-        {addrMsg && !editingAddress && (
-          <p className="text-[12px] text-[#6BAF7A] mb-4 tracking-[0.02em]">{addrMsg}</p>
-        )}
-        {editingAddress && addrForm ? (
-          <form onSubmit={handleSaveAddress} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div><label className={labelClass}>Full name</label><input required value={addrForm.full_name} onChange={e => setAddrForm({ ...addrForm, full_name: e.target.value })} className={inputClass} /></div>
-              <div><label className={labelClass}>Phone</label><input required value={addrForm.phone} onChange={e => setAddrForm({ ...addrForm, phone: e.target.value })} className={inputClass} /></div>
-            </div>
-            <div><label className={labelClass}>Address</label><input required value={addrForm.address_line1} onChange={e => setAddrForm({ ...addrForm, address_line1: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Address line 2 (optional)</label><input value={addrForm.address_line2 ?? ''} onChange={e => setAddrForm({ ...addrForm, address_line2: e.target.value })} className={inputClass} /></div>
-            <div className="grid grid-cols-3 gap-4">
-              <div><label className={labelClass}>City</label><input required value={addrForm.city} onChange={e => setAddrForm({ ...addrForm, city: e.target.value })} className={inputClass} /></div>
-              <div><label className={labelClass}>State</label><input required value={addrForm.state} onChange={e => setAddrForm({ ...addrForm, state: e.target.value })} className={inputClass} /></div>
-              <div><label className={labelClass}>Postal code</label><input required value={addrForm.postal_code} onChange={e => setAddrForm({ ...addrForm, postal_code: e.target.value })} className={inputClass} /></div>
-            </div>
-            <div><label className={labelClass}>Country</label><input required value={addrForm.country} onChange={e => setAddrForm({ ...addrForm, country: e.target.value })} className={inputClass} /></div>
-            {addrMsg && <p className="text-[12px] text-red-500">{addrMsg}</p>}
-            <div className="flex gap-3">
-              <button type="submit" disabled={savingAddr} className={primary}>{savingAddr ? 'Saving...' : 'Save'}</button>
-              <button type="button" className={ghost} onClick={() => { setEditingAddress(false); setAddrMsg('') }}>Cancel</button>
-            </div>
-          </form>
-        ) : (
-          <p className="text-[13px] text-[#7A7067] leading-[1.9] font-light">
-            {order.shipping_address.full_name} &middot; {order.shipping_address.phone}<br />
-            {order.shipping_address.address_line1}
-            {order.shipping_address.address_line2 && `, ${order.shipping_address.address_line2}`}<br />
-            {order.shipping_address.city}, {order.shipping_address.state} {order.shipping_address.postal_code}<br />
-            {order.shipping_address.country}
-          </p>
-        )}
-      </section>
+      )}
 
-      {/* Payment */}
-      <section className="mb-10 pb-8 border-b border-[#E0D8CE]">
-        <div className="flex items-center justify-between mb-5">
-          <p className="text-[9px] tracking-[0.2em] uppercase text-[#065084]">Payment</p>
-          {order.status === 'pending' && order.advance_payment_status !== 'verified' && !editingPayment && (
-            <button onClick={openEditPayment} className={ghostSm}>Edit</button>
-          )}
-        </div>
-        {payMsg && !editingPayment && (
-          <p className="text-[12px] text-[#6BAF7A] mb-4 tracking-[0.02em]">{payMsg}</p>
-        )}
-        {editingPayment ? (
-          <form onSubmit={handleSavePayment} className="space-y-4">
-            <div>
-              <label className={labelClass}>Payment method</label>
-              <select value={payMethod} onChange={e => setPayMethod(e.target.value)} className={inputClass}>
-                <option value="cash_on_delivery">Cash on Delivery</option>
-                <option value="delivery_advance_cod">Delivery Advance + COD</option>
-              </select>
+      <div className="mt-4 grid md:grid-cols-2 gap-4 items-start">
+        <section className={card} aria-labelledby="items-h">
+          <h2 id="items-h" className="font-bold text-[18px] mb-4">Items</h2>
+          <ul className="space-y-3">
+            {order.items.map(item => (
+              <li key={item.id} className="flex justify-between gap-4 text-[15px]">
+                <span>{item.product_title} <span className="text-ink-3 type-num">× {item.quantity}</span></span>
+                <span className="font-medium type-num whitespace-nowrap">{taka(item.subtotal)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="mt-4 pt-4 border-t border-line space-y-2 text-[15px] type-num">
+            <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd>{taka(order.subtotal_amount)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-2">Delivery</dt><dd>{taka(order.delivery_fee)}</dd></div>
+            <div className="flex justify-between pt-2 border-t border-line font-bold text-[17px]"><dt>Total</dt><dd>{taka(order.total_amount)}</dd></div>
+          </dl>
+        </section>
+
+        <div className="space-y-4">
+          <section className={card} aria-labelledby="pay-h">
+            <div className="flex items-center justify-between mb-4">
+              <h2 id="pay-h" className="font-bold text-[18px]">Payment</h2>
+              {pending && order.advance_payment_status !== 'verified' && !editingPayment && <button onClick={openEditPayment} className={editBtn}>Edit</button>}
             </div>
-            {payMethod === 'delivery_advance_cod' && (
-              <>
-                <div>
-                  <label className={labelClass}>Advance via</label>
-                  <select value={payAdvanceMethod} onChange={e => setPayAdvanceMethod(e.target.value)} className={inputClass}>
-                    <option value="bkash">bKash</option>
-                    <option value="nagad">Nagad</option>
-                    <option value="rocket">Rocket</option>
+            {payOk && !editingPayment && <p role="status" className="text-leaf font-medium mb-3">{payOk}</p>}
+            {editingPayment ? (
+              <form onSubmit={handleSavePayment} className="space-y-4">
+                <label className="block"><span className="field-label">How you'll pay</span>
+                  <select value={payMethod} onChange={e => setPayMethod(e.target.value)} className="field">
+                    <option value="delivery_advance_cod">৳150 advance, rest on delivery</option>
+                    <option value="cash_on_delivery">All cash on delivery</option>
                   </select>
+                </label>
+                {payMethod === 'delivery_advance_cod' && (
+                  <>
+                    <label className="block"><span className="field-label">Wallet</span>
+                      <select value={payAdvanceMethod} onChange={e => setPayAdvanceMethod(e.target.value)} className="field">
+                        {Object.entries(WALLETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      </select>
+                    </label>
+                    <label className="block"><span className="field-label">Transaction ID</span>
+                      <input value={payTrxId} onChange={e => setPayTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" className="field" />
+                    </label>
+                  </>
+                )}
+                <FormError message={payErr} />
+                <div className="flex gap-2">
+                  <button type="submit" disabled={savingPayment} className="btn btn-primary h-11">{savingPayment ? 'Saving…' : 'Save payment'}</button>
+                  <button type="button" onClick={() => setEditingPayment(false)} className="btn btn-ghost h-11">Cancel</button>
                 </div>
-                <div>
-                  <label className={labelClass}>Transaction ID</label>
-                  <input value={payTrxId} onChange={e => setPayTrxId(e.target.value)} placeholder="e.g. 8N7A3KD2F1" className={inputClass} />
-                </div>
-              </>
+              </form>
+            ) : (
+              <dl className="space-y-2.5 text-[15px]">
+                <div className="flex justify-between items-center gap-3"><dt className="text-ink-2">Advance</dt><dd><AdvanceStatusBadge status={order.advance_payment_status} /></dd></div>
+                {order.advance_payment_method && <div className="flex justify-between"><dt className="text-ink-2">Wallet</dt><dd>{WALLETS[order.advance_payment_method] ?? order.advance_payment_method}</dd></div>}
+                {order.advance_transaction_id && <div className="flex justify-between"><dt className="text-ink-2">Transaction ID</dt><dd className="font-semibold type-num">{order.advance_transaction_id}</dd></div>}
+                {order.delivery_advance_amount > 0 && <div className="flex justify-between type-num"><dt className="text-ink-2">Advance amount</dt><dd>{taka(order.delivery_advance_amount)}</dd></div>}
+                <div className="flex justify-between pt-3 border-t border-line font-bold text-[17px] type-num"><dt>Cash on delivery</dt><dd>{taka(order.due_amount)}</dd></div>
+              </dl>
             )}
-            {payMsg && <p className="text-[12px] text-red-500">{payMsg}</p>}
-            <div className="flex gap-3">
-              <button type="submit" disabled={savingPayment} className={primary}>{savingPayment ? 'Saving...' : 'Save'}</button>
-              <button type="button" className={ghost} onClick={() => { setEditingPayment(false); setPayMsg('') }}>Cancel</button>
-            </div>
-          </form>
-        ) : (
-          <div className="space-y-3 text-[13px]">
-            <div className="flex justify-between">
-              <span className="text-[#7A7067]">Method</span>
-              <span className="capitalize text-[#1A2E24]">{order.payment_method.replace(/_/g, ' ')}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-[#7A7067]">Advance</span>
-              <AdvanceStatusBadge status={order.advance_payment_status} />
-            </div>
-            {order.advance_payment_method && (
-              <div className="flex justify-between">
-                <span className="text-[#7A7067]">Via</span>
-                <span className="capitalize text-[#1A2E24]">{order.advance_payment_method}</span>
-              </div>
-            )}
-            {order.advance_transaction_id && (
-              <div className="flex justify-between">
-                <span className="text-[#7A7067]">TRX ID</span>
-                <span className="font-mono text-[12px] text-[#1A2E24]">{order.advance_transaction_id}</span>
-              </div>
-            )}
-            {order.delivery_advance_amount > 0 && (
-              <div className="flex justify-between">
-                <span className="text-[#7A7067]">Advance paid</span>
-                <span className="text-[#1A2E24]">৳{order.delivery_advance_amount.toLocaleString()}</span>
-              </div>
-            )}
-            <div className="flex justify-between pt-3 border-t border-[#E0D8CE]">
-              <span className="font-medium text-[#1A2E24]">Due on delivery</span>
-              <span className="font-display text-[18px] font-light text-[#1A2E24]">৳{order.due_amount.toLocaleString()}</span>
-            </div>
-          </div>
-        )}
-      </section>
+          </section>
 
-      {order.status === 'pending' && (
-        <div className="flex justify-end">
-          <button
-            onClick={handleCancel}
-            disabled={cancelling}
-            className="h-[42px] px-6 border border-red-300 text-red-500 text-[11px] tracking-[0.08em] uppercase hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-40"
-          >
-            {cancelling ? 'Cancelling...' : 'Cancel Order'}
+          <section className={card} aria-labelledby="addr-h">
+            <div className="flex items-center justify-between mb-4">
+              <h2 id="addr-h" className="font-bold text-[18px]">Delivery address</h2>
+              {pending && !editingAddress && <button onClick={() => { setAddrForm({ ...a }); setAddrErr(''); setAddrOk(''); setEditingAddress(true) }} className={editBtn}>Edit</button>}
+            </div>
+            {addrOk && !editingAddress && <p role="status" className="text-leaf font-medium mb-3">{addrOk}</p>}
+            {editingAddress && addrForm ? (
+              <form onSubmit={handleSaveAddress} className="space-y-4">
+                <label className="block"><span className="field-label">Full name</span><input required value={addrForm.full_name} onChange={e => setAddrForm({ ...addrForm, full_name: e.target.value })} className="field" /></label>
+                <label className="block"><span className="field-label">Mobile number</span><input required type="tel" value={addrForm.phone} onChange={e => setAddrForm({ ...addrForm, phone: e.target.value })} className="field" /></label>
+                <label className="block"><span className="field-label">Address</span><input required value={addrForm.address_line1} onChange={e => setAddrForm({ ...addrForm, address_line1: e.target.value })} className="field" /></label>
+                <label className="block"><span className="field-label">Flat, floor or landmark</span><input value={addrForm.address_line2 ?? ''} onChange={e => setAddrForm({ ...addrForm, address_line2: e.target.value })} className="field" /></label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block"><span className="field-label">City</span><input required value={addrForm.city} onChange={e => setAddrForm({ ...addrForm, city: e.target.value })} className="field" /></label>
+                  <label className="block"><span className="field-label">Postcode</span><input value={addrForm.postal_code} onChange={e => setAddrForm({ ...addrForm, postal_code: e.target.value })} className="field" /></label>
+                </div>
+                <FormError message={addrErr} />
+                <div className="flex gap-2">
+                  <button type="submit" disabled={savingAddr} className="btn btn-primary h-11">{savingAddr ? 'Saving…' : 'Save address'}</button>
+                  <button type="button" onClick={() => setEditingAddress(false)} className="btn btn-ghost h-11">Cancel</button>
+                </div>
+              </form>
+            ) : (
+              <address className="not-italic text-[15px] text-ink-2 leading-relaxed">
+                <strong className="text-ink">{a.full_name}</strong><br />
+                <span className="type-num">{a.phone}</span><br />
+                {a.address_line1}{a.address_line2 && `, ${a.address_line2}`}<br />
+                {a.city}{a.postal_code && ` ${a.postal_code}`}
+              </address>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {pending && (
+        <div className="mt-6 flex justify-end">
+          <button onClick={handleCancel} disabled={cancelling} className="btn h-11 text-danger border-[1.5px] border-danger/40 hover:bg-danger/5">
+            {cancelling ? 'Cancelling…' : 'Cancel order'}
           </button>
         </div>
       )}

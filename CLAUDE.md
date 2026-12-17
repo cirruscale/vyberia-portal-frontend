@@ -45,4 +45,12 @@ Separate token pairs for portal and CMS stored in localStorage (`portal_token`/`
 
 ### Styling
 
-Tailwind v4 with custom theme tokens defined in `src/app/globals.css` (brand colors: `gold`, `ink`, `cream`, `warm`, `stone`, `border`, `surface`). Fonts: Cormorant Garamond (display) + Inter (body).
+Tailwind v4. Tokens live in `src/app/globals.css` under `@theme`: `brand` (warm onyx #1C1915, actions, links, dark surfaces; no green backgrounds), `brand-deep`, `brand-soft` (champagne tint), `brass` (brushed brass #C9A35E, price tags and luxe accents), `night` #0B0A08 and `champagne` #EFE3C8 (top strip and footer), `ink`/`ink-2`/`ink-3` (text), `mist` (image wells), `line`, `leaf` (stock/success), `danger`. Two families, loaded from `index.html`: Bodoni Moda (`.type-display`, headlines only, `opsz` pinned at 30 so hairlines survive) and Archivo (UI, body, prices; `.type-wordmark` uses its expanded width for the logo).
+
+Custom component classes (`.btn`, `.field`, `.stepper`, `.price-tag`, `.shell`) must stay inside `@layer components`, and the reset inside `@layer base`. Unlayered CSS beats every Tailwind utility, which previously broke all padding and `lg:hidden` overrides.
+
+Top strip and footer use `.band-luxe` / `.footer-luxe` (onyx gradient, brass hairline); the hero uses `.hero-onyx` and `.text-brass-sheen` for the footer wordmark.
+
+Shared helpers: `lib/format.ts` (`assetUrl`, `taka`, `DELIVERY_FEE`, `ADVANCE_AMOUNT`), `lib/hooks/useCategoryTree.ts` (cached tree), `components/ui/Icon.tsx`, `components/ui/PriceTag.tsx`.
+
+Checkout: one page (`CheckoutPage`) handles cart checkout, Buy now (`/checkout?buy=<slug>&qty=n`), and guests (`orders.guestCheckout`). Adding to cart opens `CartDrawer` (state in `CartContext`).

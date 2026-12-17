@@ -17,6 +17,9 @@ interface CartContextValue {
   removeItem: (product_id: string) => void
   clearCart: () => void
   syncToServer: () => Promise<void>
+  drawerOpen: boolean
+  openDrawer: () => void
+  closeDrawer: () => void
 }
 
 const CART_KEY = 'vyberia_cart'
@@ -41,6 +44,9 @@ const CartContext = createContext<CartContextValue | null>(null)
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<LocalCartItem[]>(loadCart)
   const [bounceKey, setBounceKey] = useState(0)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const openDrawer = useCallback(() => setDrawerOpen(true), [])
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
   useEffect(() => { saveCart(items) }, [items])
 
@@ -63,6 +69,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return [...prev, { product_id: product.id, quantity, product }]
     })
     setBounceKey(k => k + 1)
+    setDrawerOpen(true)
   }, [])
 
   const updateItem = useCallback((product_id: string, quantity: number) => {
@@ -87,7 +94,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items])
 
   return (
-    <CartContext.Provider value={{ items, cartCount, cartTotal, addItem, updateItem, removeItem, clearCart, syncToServer }}>
+    <CartContext.Provider value={{ items, cartCount, cartTotal, addItem, updateItem, removeItem, clearCart, syncToServer, drawerOpen, openDrawer, closeDrawer }}>
       {children}
     </CartContext.Provider>
   )
