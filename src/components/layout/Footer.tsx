@@ -6,9 +6,9 @@ export function Footer() {
   return (
     <footer className="footer-luxe mt-24">
       <div className="shell py-14 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div>
-          <p className="type-wordmark text-[38px] text-brass-sheen w-fit">vyberia</p>
-          <p className="mt-3 type-display italic text-[24px] leading-tight text-champagne">
+        <div className="w-fit text-center">
+          <p className="type-wordmark text-[38px] text-brass-sheen">vyberia</p>
+          <p className="mt-2 type-display italic text-[28px] leading-tight tracking-[0.06em] whitespace-nowrap text-champagne">
             Your Vibe <span className="text-brass">Our Area</span>
           </p>
         </div>
