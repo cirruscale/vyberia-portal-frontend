@@ -13,7 +13,7 @@ type Line = { product: Product; quantity: number }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line p-5 sm:p-6" aria-labelledby={`step-${n}`}>
+    <section className="rounded-2xl border border-line p-4 sm:p-6" aria-labelledby={`step-${n}`}>
       <h2 id={`step-${n}`} className="flex items-center gap-3 font-bold text-[18px] mb-5">
         <span className="w-7 h-7 rounded-full bg-brand text-white text-[14px] grid place-items-center">{n}</span>
         {title}
@@ -119,16 +119,16 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="shell pt-8">
-      <h1 className="type-display text-[44px] md:text-[56px]">Checkout</h1>
+    <div className="shell pt-6 md:pt-8 pb-28 lg:pb-0">
+      <h1 className="type-display text-[36px] md:text-[56px]">Checkout</h1>
       {!user && (
         <p className="text-ink-2 mt-2">
           No account needed. Already have one? <Link to="/login" className="text-brand font-semibold underline underline-offset-2">Sign in</Link>
         </p>
       )}
 
-      <form onSubmit={submit} className="mt-8 grid lg:grid-cols-[1fr_400px] gap-8 items-start">
-        <div className="space-y-5">
+      <form id="checkout-form" onSubmit={submit} className="mt-6 md:mt-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-6 md:gap-8 items-start">
+        <div className="space-y-5 min-w-0">
           <Step n={1} title="Where should we deliver?">
             <div className="grid sm:grid-cols-2 gap-4">
               <label><span className="field-label">Full name</span><input required autoComplete="name" value={form.full_name} onChange={set('full_name')} className="field" /></label>
@@ -158,7 +158,7 @@ export default function CheckoutPage() {
           </Step>
         </div>
 
-        <aside className="lg:sticky lg:top-[140px] rounded-2xl bg-mist p-6">
+        <aside className="min-w-0 lg:sticky lg:top-[140px] rounded-2xl bg-mist p-5 sm:p-6">
           <h2 className="font-bold text-[18px]">Your order</h2>
           <ul className="mt-4 space-y-3">
             {lines.map(l => (
@@ -197,6 +197,20 @@ export default function CheckoutPage() {
           </button>
         </aside>
       </form>
+
+      {/* Mobile order bar: Place order stays in reach while filling the form */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-line px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(20,30,26,0.2)]">
+        {error && <p role="alert" className="mb-2 text-danger text-[13px] leading-snug">{error}</p>}
+        <div className="flex items-center gap-3">
+          <div className="type-num leading-tight">
+            <p className="text-[12px] text-ink-3">Total {taka(total)}</p>
+            <p className="text-[15px] font-bold">Pay now {taka(ADVANCE_AMOUNT)}</p>
+          </div>
+          <button type="submit" form="checkout-form" disabled={submitting} className="btn btn-primary flex-1 h-12 text-[16px]">
+            {submitting ? 'Placing order…' : 'Place order'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

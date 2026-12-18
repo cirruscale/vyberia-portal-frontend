@@ -17,9 +17,9 @@ export function BkashPayBox({ amount }: { amount: number }) {
     <div className="rounded-xl border-[1.5px] border-brand bg-brand-soft p-4">
       <p className="text-[14px] text-ink-2">Send Money <strong className="text-ink type-num">{taka(amount)}</strong> by bKash to</p>
       {BKASH_NUMBER ? (
-        <div className="mt-1 flex items-center justify-between gap-3">
-          <p className="text-[24px] font-bold text-brand type-num tracking-wide">{BKASH_NUMBER}</p>
-          <button type="button" onClick={copy} className="btn btn-ghost h-10 px-4 text-[14px]" aria-live="polite">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <a href={`tel:${BKASH_NUMBER}`} className="text-[22px] sm:text-[24px] font-bold text-brand type-num tracking-wide">{BKASH_NUMBER}</a>
+          <button type="button" onClick={copy} className="btn btn-outline h-11 px-4 text-[14px]" aria-live="polite">
             {copied ? 'Copied' : 'Copy number'}
           </button>
         </div>

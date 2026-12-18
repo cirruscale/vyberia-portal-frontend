@@ -143,7 +143,7 @@ export function Header() {
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search Vyberia"
-              className="w-full h-11 pl-11 pr-4 rounded-xl bg-mist text-[15px] outline-none border-[1.5px] border-transparent focus:bg-white focus:border-brand"
+              className="w-full h-11 pl-11 pr-4 rounded-xl bg-mist text-[16px] outline-none border-[1.5px] border-transparent focus:bg-white focus:border-brand"
             />
           </div>
         </form>

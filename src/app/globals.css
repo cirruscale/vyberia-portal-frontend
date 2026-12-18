@@ -215,6 +215,8 @@ body:has(.cms-root) { background: #F1F5F9; }
   transition: border-color .15s ease, box-shadow .15s ease;
 }
 textarea.field { height: auto; padding: 12px 14px; resize: vertical; }
+/* iPhone Safari zooms into any field under 16px; keep 16px on phones. */
+@media (max-width: 767px) { .field { font-size: 16px; } }
 .field::placeholder { color: #9AA19C; }
 .field:focus { border-color: #1C1915; box-shadow: 0 0 0 3px #F3ECDD; }
 .field-label { display: block; font-size: 14px; font-weight: 600; color: #1C1A17; margin-bottom: 6px; }
