@@ -124,6 +124,15 @@ export default function CMSOrdersPage() {
   )
 }
 
+// Stock is taken when an order moves to processing, so that step can fail when
+// another order has already used the stock.
+function stockErrorMessage(err: unknown): string {
+  const text = err instanceof Error ? err.message : 'Update failed'
+  return /insufficient stock/i.test(text)
+    ? 'Not enough stock to process this order. Restock the products first, then try again.'
+    : text
+}
+
 function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: () => void; onSaved: () => void }) {
   const [newStatus, setNewStatus] = useState(order.status)
   const [notes, setNotes] = useState('')
@@ -132,6 +141,7 @@ function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: 
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [updatingAdvance, setUpdatingAdvance] = useState(false)
   const [msg, setMsg] = useState('')
+  const [msgIsError, setMsgIsError] = useState(false)
 
   const inputCls = 'w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand'
 
@@ -140,8 +150,12 @@ function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: 
     setUpdatingStatus(true)
     try {
       await cmsOrders.updateStatus(order.id, newStatus, notes)
+      setMsgIsError(false)
       setMsg('Status updated successfully')
       setTimeout(onSaved, 1200)
+    } catch (err) {
+      setMsgIsError(true)
+      setMsg(stockErrorMessage(err))
     } finally { setUpdatingStatus(false) }
   }
 
@@ -150,8 +164,12 @@ function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: 
     setUpdatingAdvance(true)
     try {
       await cmsOrders.verifyAdvance(order.id, advanceStatus, advanceNotes)
+      setMsgIsError(false)
       setMsg(`Advance payment ${advanceStatus}`)
       setTimeout(onSaved, 1200)
+    } catch (err) {
+      setMsgIsError(true)
+      setMsg(stockErrorMessage(err))
     } finally { setUpdatingAdvance(false) }
   }
 
@@ -211,7 +229,11 @@ function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: 
           )}
 
           {msg && (
-            <div className="rounded-lg px-4 py-3 text-sm text-green-700 font-medium" style={{ background: '#F0FDF4', border: '1px solid #BBF7D0' }}>
+            <div
+              role={msgIsError ? 'alert' : 'status'}
+              className={`rounded-lg px-4 py-3 text-sm font-medium ${msgIsError ? 'text-red-700' : 'text-green-700'}`}
+              style={msgIsError ? { background: '#FEF2F2', border: '1px solid #FECACA' } : { background: '#F0FDF4', border: '1px solid #BBF7D0' }}
+            >
               {msg}
             </div>
           )}
