@@ -45,7 +45,7 @@ export function Footer() {
         <div className="shell py-5 flex flex-col sm:flex-row gap-3 items-center justify-between text-[14px]">
           <p>&copy; {new Date().getFullYear()} Vyberia</p>
           <ul className="flex items-center gap-2" aria-label="Payment methods">
-            {['bKash', 'Nagad', 'Rocket', 'Cash on delivery'].map(p => (
+            {['bKash', 'Cash on delivery'].map(p => (
               <li key={p} className="px-3 py-1 rounded-full border border-brass/40 text-champagne text-[13px] font-medium">{p}</li>
             ))}
           </ul>

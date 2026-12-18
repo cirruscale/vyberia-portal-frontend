@@ -143,7 +143,7 @@ export default function ProductDetailPage() {
                 </dl>
                 <div className="mt-4 grid grid-cols-2 gap-3">
                   <div className="rounded-xl bg-brand-soft p-3">
-                    <p className="text-[13px] text-brand">Now, by bKash/Nagad/Rocket</p>
+                    <p className="text-[13px] text-brand">Now, by bKash</p>
                     <p className="text-[20px] font-bold text-brand type-num">{taka(ADVANCE_AMOUNT)}</p>
                   </div>
                   <div className="rounded-xl bg-mist p-3">

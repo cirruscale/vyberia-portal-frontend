@@ -1,6 +1,6 @@
 // The real checkout rules, in the order a shopper meets them.
 const steps: { title: string; body: string }[] = [
-  { title: 'Send ৳150 to confirm', body: 'Pay the advance by bKash, Nagad or Rocket. Add the transaction ID now or later.' },
+  { title: 'Send ৳150 to confirm', body: 'Send the advance by bKash and enter the transaction ID when you order.' },
   { title: 'We deliver to your door', body: 'Anywhere in Bangladesh. We call the number you give us before we set out.' },
   { title: 'Pay the rest in cash', body: 'Check the item, then pay what is left to the rider. No card needed.' },
 ]

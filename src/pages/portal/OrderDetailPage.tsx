@@ -6,9 +6,11 @@ import { OrderStatusBadge, AdvanceStatusBadge } from '@/components/ui/Badge'
 import { OrderProgress } from '@/components/order/OrderProgress'
 import { Icon } from '@/components/ui/Icon'
 import { FormError } from '@/components/layout/AuthShell'
-import { taka } from '@/lib/format'
+import { taka, ADVANCE_AMOUNT } from '@/lib/format'
+import { BkashPayBox } from '@/components/checkout/BkashPayBox'
 import type { Order, ShippingAddress } from '@/lib/types'
 
+// Older orders may name Nagad or Rocket; new ones are bKash only.
 const WALLETS: Record<string, string> = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' }
 
 export default function OrderDetailPage() {
@@ -27,8 +29,6 @@ export default function OrderDetailPage() {
   const [addrOk, setAddrOk] = useState('')
 
   const [editingPayment, setEditingPayment] = useState(false)
-  const [payMethod, setPayMethod] = useState<string>('delivery_advance_cod')
-  const [payAdvanceMethod, setPayAdvanceMethod] = useState('bkash')
   const [payTrxId, setPayTrxId] = useState('')
   const [savingPayment, setSavingPayment] = useState(false)
   const [payErr, setPayErr] = useState('')
@@ -58,8 +58,6 @@ export default function OrderDetailPage() {
 
   const openEditPayment = () => {
     if (!order) return
-    setPayMethod(order.payment_method)
-    setPayAdvanceMethod(order.advance_payment_method || 'bkash')
     setPayTrxId(order.advance_transaction_id || '')
     setPayErr(''); setPayOk(''); setEditingPayment(true)
   }
@@ -70,9 +68,9 @@ export default function OrderDetailPage() {
     setSavingPayment(true); setPayErr(''); setPayOk('')
     try {
       const res = await orders.updatePaymentDetails(id, {
-        payment_method: payMethod as Order['payment_method'],
-        advance_payment_method: payAdvanceMethod,
-        advance_transaction_id: payTrxId,
+        payment_method: 'delivery_advance_cod',
+        advance_payment_method: 'bkash',
+        advance_transaction_id: payTrxId.trim(),
       })
       if (res.data) { setOrder(res.data); setEditingPayment(false); setPayOk('Payment details saved.') }
     } catch (err) { setPayErr(err instanceof Error ? err.message : 'We could not save the payment details.') }
@@ -167,24 +165,10 @@ export default function OrderDetailPage() {
             {payOk && !editingPayment && <p role="status" className="text-leaf font-medium mb-3">{payOk}</p>}
             {editingPayment ? (
               <form onSubmit={handleSavePayment} className="space-y-4">
-                <label className="block"><span className="field-label">How you'll pay</span>
-                  <select value={payMethod} onChange={e => setPayMethod(e.target.value)} className="field">
-                    <option value="delivery_advance_cod">৳150 advance, rest on delivery</option>
-                    <option value="cash_on_delivery">All cash on delivery</option>
-                  </select>
+                <BkashPayBox amount={order.delivery_advance_amount || ADVANCE_AMOUNT} />
+                <label className="block"><span className="field-label">bKash transaction ID</span>
+                  <input required value={payTrxId} onChange={e => setPayTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" autoCapitalize="characters" className="field" />
                 </label>
-                {payMethod === 'delivery_advance_cod' && (
-                  <>
-                    <label className="block"><span className="field-label">Wallet</span>
-                      <select value={payAdvanceMethod} onChange={e => setPayAdvanceMethod(e.target.value)} className="field">
-                        {Object.entries(WALLETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                      </select>
-                    </label>
-                    <label className="block"><span className="field-label">Transaction ID</span>
-                      <input value={payTrxId} onChange={e => setPayTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" className="field" />
-                    </label>
-                  </>
-                )}
                 <FormError message={payErr} />
                 <div className="flex gap-2">
                   <button type="submit" disabled={savingPayment} className="btn btn-primary h-11">{savingPayment ? 'Saving…' : 'Save payment'}</button>

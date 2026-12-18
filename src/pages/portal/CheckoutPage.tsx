@@ -5,16 +5,11 @@ import { useAuth } from '@/lib/context/AuthContext'
 import { orders, type CheckoutPayload } from '@/lib/api/orders'
 import { products } from '@/lib/api/products'
 import { Icon } from '@/components/ui/Icon'
+import { BkashPayBox } from '@/components/checkout/BkashPayBox'
 import { assetUrl, taka, DELIVERY_FEE, ADVANCE_AMOUNT } from '@/lib/format'
 import type { Product } from '@/lib/types'
 
 type Line = { product: Product; quantity: number }
-
-const WALLETS = [
-  { id: 'bkash', name: 'bKash' },
-  { id: 'nagad', name: 'Nagad' },
-  { id: 'rocket', name: 'Rocket' },
-]
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -42,7 +37,6 @@ export default function CheckoutPage() {
     full_name: '', phone: '', address_line1: '', address_line2: '',
     city: 'Dhaka', state: 'Dhaka', postal_code: '', country: 'Bangladesh',
   })
-  const [wallet, setWallet] = useState('bkash')
   const [trxId, setTrxId] = useState('')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -96,6 +90,7 @@ export default function CheckoutPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!trxId.trim()) { setError('Enter the bKash transaction ID to place the order.'); return }
     setError(''); setSubmitting(true)
     const payload: CheckoutPayload = {
       items: lines.map(l => ({ product_id: l.product.id, quantity: l.quantity })),
@@ -103,8 +98,8 @@ export default function CheckoutPage() {
       payment_method: 'delivery_advance_cod',
       delivery_fee: DELIVERY_FEE,
       delivery_advance_amount: ADVANCE_AMOUNT,
-      advance_payment_method: wallet,
-      advance_transaction_id: trxId.trim() || undefined,
+      advance_payment_method: 'bkash',
+      advance_transaction_id: trxId.trim(),
       notes: notes.trim() || undefined,
     }
     try {
@@ -122,8 +117,6 @@ export default function CheckoutPage() {
       setError(err instanceof Error ? err.message : 'We could not place the order. Check your details and try again.')
     } finally { setSubmitting(false) }
   }
-
-  const walletName = WALLETS.find(w => w.id === wallet)?.name
 
   return (
     <div className="shell pt-8">
@@ -148,20 +141,12 @@ export default function CheckoutPage() {
           </Step>
 
           <Step n={2} title={`Send the ${taka(ADVANCE_AMOUNT)} advance`}>
-            <p className="text-ink-2 -mt-2 mb-4">Pick the wallet you'll pay from. The rest is paid in cash when your order arrives.</p>
-            <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Wallet">
-              {WALLETS.map(w => (
-                <label key={w.id} className={`relative h-14 rounded-xl border-[1.5px] grid place-items-center font-semibold cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 ${wallet === w.id ? 'border-brand bg-brand-soft text-brand' : 'border-line hover:border-ink-3'}`}>
-                  <input type="radio" name="wallet" value={w.id} checked={wallet === w.id} onChange={() => setWallet(w.id)} className="sr-only" />
-                  {w.name}
-                  {wallet === w.id && <Icon name="check" className="w-4 h-4 absolute top-1.5 right-1.5" strokeWidth={2.5} />}
-                </label>
-              ))}
-            </div>
+            <p className="text-ink-2 -mt-2 mb-4">We accept bKash only for now. The rest is paid in cash when your order arrives.</p>
+            <BkashPayBox amount={ADVANCE_AMOUNT} />
             <label className="block mt-5">
-              <span className="field-label">{walletName} transaction ID <span className="font-normal text-ink-3">(optional)</span></span>
-              <input value={trxId} onChange={e => setTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" className="field" />
-              <span className="field-hint block">{user ? "Don't have it yet? Place the order now and add it from the order page later." : "Don't have it yet? You can still place the order."}</span>
+              <span className="field-label">bKash transaction ID</span>
+              <input required value={trxId} onChange={e => setTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" autoCapitalize="characters" className="field" />
+              <span className="field-hint block">Find it in the confirmation SMS from bKash after you send the money.</span>
             </label>
           </Step>
 
