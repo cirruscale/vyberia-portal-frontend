@@ -7,6 +7,22 @@ import { Pagination } from '@/components/ui/Pagination'
 import { Button } from '@/components/ui/Button'
 import type { Order } from '@/lib/types'
 
+const th = 'text-left px-4 py-3.5 text-xs font-semibold text-slate-500 whitespace-nowrap'
+const td = 'px-4 py-3.5'
+
+const WALLET_NAMES: Record<string, string> = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket' }
+const walletName = (w?: string) => (w ? WALLET_NAMES[w] ?? w : 'bKash')
+
+const PAYMENT_LABELS: Record<string, string> = {
+  unpaid: 'Unpaid', advance_paid: 'Advance paid', advance_rejected: 'Advance rejected', paid: 'Fully paid',
+}
+const paymentLabel = (p: string) => PAYMENT_LABELS[p] ?? p
+
+const taka = (n: number) => `৳${n.toLocaleString('en-IN')}`
+
+const fmtDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+
 const inputCls = 'border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-brand'
 
 export default function CMSOrdersPage() {
@@ -77,36 +93,79 @@ export default function CMSOrdersPage() {
         ) : items.length === 0 ? (
           <div className="flex-1 flex items-center justify-center text-slate-400">No orders found.</div>
         ) : (
-          <div className="flex-1 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0" style={{ background: '#F8FAFC' }}>
+          <div className="flex-1 overflow-auto">
+            <table className="w-full min-w-[1400px] text-sm">
+              <thead className="sticky top-0 z-10" style={{ background: '#F8FAFC' }}>
                 <tr>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Order #</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Customer</th>
-                  <th className="text-right px-5 py-3.5 text-xs font-semibold text-slate-500">Total</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Status</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Advance</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500">Date</th>
-                  <th className="text-right px-5 py-3.5 text-xs font-semibold text-slate-500">Actions</th>
+                  <th className={th}>Order # / Date</th>
+                  <th className={th}>Customer</th>
+                  <th className={th}>Delivery address</th>
+                  <th className={th}>Items</th>
+                  <th className={`${th} text-right`}>Amount</th>
+                  <th className={th}>bKash advance</th>
+                  <th className={th}>Status</th>
+                  <th className={th}>Notes</th>
+                  <th className={`${th} text-right`}>Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-50">
-                {items.map(o => (
-                  <tr key={o.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-5 py-3.5 font-mono text-xs text-slate-500">{o.order_number}</td>
-                    <td className="px-5 py-3.5">
-                      <p className="font-medium text-slate-900">{o.shipping_address?.full_name}</p>
-                      <p className="text-xs text-slate-400">{o.shipping_address?.phone}</p>
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-semibold text-slate-900">৳{o.total_amount.toLocaleString()}</td>
-                    <td className="px-5 py-3.5"><OrderStatusBadge status={o.status} /></td>
-                    <td className="px-5 py-3.5"><AdvanceStatusBadge status={o.advance_payment_status} /></td>
-                    <td className="px-5 py-3.5 text-xs text-slate-400">{new Date(o.created_at).toLocaleDateString()}</td>
-                    <td className="px-5 py-3.5 text-right">
-                      <button onClick={() => setSelectedOrder(o)} className="text-xs font-medium text-brand hover:text-brand-dark transition-colors">Manage</button>
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-slate-100">
+                {items.map(o => {
+                  const a = o.shipping_address
+                  return (
+                    <tr key={o.id} className="align-top hover:bg-slate-50 transition-colors">
+                      <td className={td}>
+                        <p className="font-mono text-xs font-semibold text-slate-700">{o.order_number}</p>
+                        <p className="text-xs text-slate-400 mt-1">{fmtDateTime(o.created_at)}</p>
+                      </td>
+                      <td className={td}>
+                        <p className="font-medium text-slate-900">{a?.full_name || '—'}</p>
+                        {a?.phone && <a href={`tel:${a.phone}`} className="text-xs text-brand hover:underline">{a.phone}</a>}
+                        <p className="text-[11px] text-slate-400 mt-1">{o.user?.email || (o.user_id ? 'Account linked' : 'No account')}</p>
+                      </td>
+                      <td className={`${td} max-w-[240px]`}>
+                        <p className="text-slate-700">{a?.address_line1}</p>
+                        {a?.address_line2 && <p className="text-xs text-slate-500">{a.address_line2}</p>}
+                        <p className="text-xs text-slate-500">{[a?.city, a?.postal_code].filter(Boolean).join(' ')}</p>
+                      </td>
+                      <td className={`${td} max-w-[260px]`}>
+                        <ul className="space-y-0.5">
+                          {o.items.map(it => (
+                            <li key={it.id} className="text-slate-700">
+                              {it.product_title} <span className="text-slate-400">× {it.quantity}</span>
+                              <span className="block text-[11px] text-slate-400 font-mono">{it.sku} · {taka(it.unit_price)} each</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                      <td className={`${td} text-right whitespace-nowrap`}>
+                        <p className="font-semibold text-slate-900">{taka(o.total_amount)}</p>
+                        <p className="text-[11px] text-slate-400">Items {taka(o.subtotal_amount)}</p>
+                        <p className="text-[11px] text-slate-400">Delivery {taka(o.delivery_fee)}</p>
+                        <p className="text-xs text-slate-600 mt-1">Due on delivery {taka(o.due_amount)}</p>
+                      </td>
+                      <td className={td}>
+                        <AdvanceStatusBadge status={o.advance_payment_status} />
+                        <p className="text-xs text-slate-600 mt-1.5">{taka(o.delivery_advance_amount)} via {walletName(o.advance_payment_method)}</p>
+                        <p className="text-xs mt-0.5">
+                          <span className="text-slate-400">TrxID </span>
+                          <span className="font-mono font-semibold text-slate-800 select-all">{o.advance_transaction_id || '—'}</span>
+                        </p>
+                      </td>
+                      <td className={td}>
+                        <OrderStatusBadge status={o.status} />
+                        <p className="text-[11px] text-slate-400 mt-1.5">{paymentLabel(o.payment_status)}</p>
+                        <p className="text-[11px] text-slate-400">{o.stock_deducted ? 'Stock taken' : 'Stock not taken'}</p>
+                      </td>
+                      <td className={`${td} max-w-[200px] text-xs text-slate-600 whitespace-pre-line`}>
+                        {o.notes || <span className="text-slate-300">—</span>}
+                        {o.advance_notes && <p className="mt-1 text-slate-400">Advance: {o.advance_notes}</p>}
+                      </td>
+                      <td className={`${td} text-right`}>
+                        <button onClick={() => setSelectedOrder(o)} className="text-xs font-medium text-brand hover:text-brand-dark transition-colors">Manage</button>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -187,6 +246,32 @@ function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: 
         </div>
 
         <div className="p-6 space-y-5">
+          {/* Customer, address and payment */}
+          <div className="grid sm:grid-cols-2 gap-3 text-sm">
+            <div className="bg-slate-50 rounded-xl p-4">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Customer</p>
+              <p className="font-medium text-slate-900">{order.shipping_address?.full_name}</p>
+              <a href={`tel:${order.shipping_address?.phone}`} className="text-brand hover:underline">{order.shipping_address?.phone}</a>
+              <p className="text-slate-600 mt-2">{order.shipping_address?.address_line1}</p>
+              {order.shipping_address?.address_line2 && <p className="text-slate-600">{order.shipping_address.address_line2}</p>}
+              <p className="text-slate-600">{[order.shipping_address?.city, order.shipping_address?.postal_code].filter(Boolean).join(' ')}</p>
+            </div>
+            <div className="bg-slate-50 rounded-xl p-4">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">bKash advance</p>
+              <p className="text-slate-600">TrxID <span className="font-mono font-semibold text-slate-900 select-all">{order.advance_transaction_id || '—'}</span></p>
+              <p className="text-slate-600">Amount {taka(order.delivery_advance_amount)}</p>
+              <p className="text-slate-600">Due on delivery {taka(order.due_amount)}</p>
+              <p className="text-slate-600">{paymentLabel(order.payment_status)}</p>
+              <p className="text-xs text-slate-400 mt-1">Placed {fmtDateTime(order.created_at)}</p>
+            </div>
+          </div>
+          {order.notes && (
+            <div className="rounded-xl border border-slate-200 p-4 text-sm">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">Customer note</p>
+              <p className="text-slate-700 whitespace-pre-line">{order.notes}</p>
+            </div>
+          )}
+
           {/* Items */}
           <div className="bg-slate-50 rounded-xl p-4">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Order Items</p>

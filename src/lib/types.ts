@@ -132,6 +132,7 @@ export interface Order {
   advance_verified_at?: string
   advance_notes?: string
   status: OrderStatus
+  stock_deducted?: boolean
   payment_status: string
   shipping_address: ShippingAddress
   notes?: string
