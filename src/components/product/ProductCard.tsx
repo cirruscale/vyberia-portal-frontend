@@ -1,12 +1,12 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { Product } from '@/lib/types'
 import { useCart } from '@/lib/context/CartContext'
 import { PriceTag } from '@/components/ui/PriceTag'
-import { Icon } from '@/components/ui/Icon'
 import { assetUrl } from '@/lib/format'
 
 export function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart()
+  const navigate = useNavigate()
   const outOfStock = product.stock_quantity === 0
   const lowStock = !outOfStock && product.stock_quantity <= 10
   const img = assetUrl(product.image_url)
@@ -33,14 +33,26 @@ export function ProductCard({ product }: { product: Product }) {
           <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-ink text-white text-[12px] font-medium">Sold out</span>
         )}
       </Link>
-      <button
-        onClick={() => addItem(product, 1)}
-        disabled={outOfStock}
-        className="absolute right-3 bottom-3 w-10 h-10 rounded-full bg-white text-brand shadow-[0_2px_10px_rgb(14_12_10/0.18)] grid place-items-center hover:bg-brand hover:text-white transition-colors cursor-pointer disabled:hidden"
-        aria-label={outOfStock ? `${product.title} is sold out` : `Add ${product.title} to cart`}
-      >
-        <Icon name="plus" className="w-5 h-5" strokeWidth={2.2} />
-      </button>
+      {!outOfStock && (
+        <div className="absolute inset-x-1.5 bottom-1.5 min-[400px]:inset-x-2 min-[400px]:bottom-2 sm:inset-x-3 sm:bottom-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-1 min-[400px]:gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => addItem(product, 1)}
+            className="h-8 min-[360px]:h-9 sm:h-10 rounded-full bg-white/95 backdrop-blur text-ink text-[12px] sm:text-[13px] font-semibold whitespace-nowrap shadow-[0_2px_10px_rgb(14_12_10/0.18)] hover:bg-white transition-colors cursor-pointer"
+            aria-label={`Add ${product.title} to cart`}
+          >
+            Add to cart
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate(`/checkout?buy=${encodeURIComponent(product.slug)}&qty=1`)}
+            className="h-8 min-[360px]:h-9 sm:h-10 rounded-full bg-brand text-white text-[12px] sm:text-[13px] font-semibold whitespace-nowrap shadow-[0_2px_10px_rgb(14_12_10/0.25)] hover:bg-brand-deep transition-colors cursor-pointer"
+            aria-label={`Buy ${product.title} now`}
+          >
+            Buy now
+          </button>
+        </div>
+      )}
       </div>
 
       <div className="pt-3.5 flex-1 flex flex-col">
