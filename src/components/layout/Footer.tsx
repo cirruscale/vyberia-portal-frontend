@@ -8,7 +8,7 @@ export function Footer() {
       <div className="shell py-14 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="w-fit text-center">
           <p className="type-wordmark text-[38px] text-brass-sheen">vyberia</p>
-          <p className="mt-2 type-display italic text-[28px] leading-tight tracking-[0.06em] whitespace-nowrap text-champagne">
+          <p className="mt-7 type-display italic text-[28px] leading-tight tracking-[0.06em] whitespace-nowrap text-champagne">
             Your Vibe <span className="text-brass">Our Area</span>
           </p>
         </div>

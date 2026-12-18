@@ -61,7 +61,12 @@ export function Header() {
             <Icon name="menu" className="w-6 h-6" />
           </button>
 
-          <Link to="/" className="type-wordmark text-[26px] text-brand shrink-0" aria-label="Vyberia home">
+          <Link
+            to="/"
+            onClick={e => { if (pathname === '/') { e.preventDefault(); window.scrollTo(0, 0); window.location.reload() } }}
+            className="type-wordmark text-[26px] text-brand shrink-0"
+            aria-label="Vyberia home"
+          >
             vyberia
           </Link>
 
