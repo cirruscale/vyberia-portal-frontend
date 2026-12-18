@@ -8,8 +8,8 @@ export function Footer() {
       <div className="shell py-14 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <p className="type-wordmark text-[38px] text-brass-sheen w-fit">vyberia</p>
-          <p className="mt-3 max-w-[320px] text-[15px] leading-relaxed">
-            Phones, laptops, clothes, home and beauty, delivered across Bangladesh. Confirm with ৳150, pay the rest at your door.
+          <p className="mt-3 type-display italic text-[24px] leading-tight text-champagne">
+            Your Vibe <span className="text-brass">Our Area</span>
           </p>
         </div>
 
@@ -34,21 +34,16 @@ export function Footer() {
         <div>
           <h3 className="text-brass font-semibold mb-4">Help</h3>
           <ul className="space-y-2.5 text-[15px]">
-            <li><a href="mailto:support@vyberia.com" className="hover:text-champagne">support@vyberia.com</a></li>
-            <li><a href="tel:+8801700000000" className="hover:text-champagne">+880 1700-000000</a></li>
-            <li>Dhaka, Bangladesh</li>
+            <li><a href="mailto:vyberia.ltd@gmail.com" className="hover:text-champagne">vyberia.ltd@gmail.com</a></li>
+            <li><a href="tel:+8801778427031" className="hover:text-champagne">01778427031</a></li>
+            <li>Kazipara, Mirpur, Dhaka</li>
           </ul>
         </div>
       </div>
 
       <div className="border-t border-brass/20">
-        <div className="shell py-5 flex flex-col sm:flex-row gap-3 items-center justify-between text-[14px]">
+        <div className="shell py-5 text-[14px] text-center sm:text-left">
           <p>&copy; {new Date().getFullYear()} Vyberia</p>
-          <ul className="flex items-center gap-2" aria-label="Payment methods">
-            {['bKash', 'Cash on delivery'].map(p => (
-              <li key={p} className="px-3 py-1 rounded-full border border-brass/40 text-champagne text-[13px] font-medium">{p}</li>
-            ))}
-          </ul>
         </div>
       </div>
     </footer>
