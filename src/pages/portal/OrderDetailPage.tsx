@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/Icon'
 import { FormError } from '@/components/layout/AuthShell'
 import { taka, ADVANCE_AMOUNT } from '@/lib/format'
 import { BkashPayBox } from '@/components/checkout/BkashPayBox'
+import { describeUpdate, orderHistory, updateTime } from '@/lib/orderUpdates'
 import type { Order, ShippingAddress } from '@/lib/types'
 
 // Older orders may name Nagad or Rocket; new ones are bKash only.
@@ -99,6 +100,7 @@ export default function OrderDetailPage() {
     </div>
   )
 
+  const history = orderHistory(order)
   const a = order.shipping_address
   const pending = order.status === 'pending'
   const needsTrx = order.payment_method === 'delivery_advance_cod' && !order.advance_transaction_id && order.advance_payment_status !== 'verified'
@@ -136,6 +138,31 @@ export default function OrderDetailPage() {
           <p className="text-[15px]"><strong>Add your transaction ID</strong> so we can confirm your {taka(order.delivery_advance_amount)} advance.</p>
           <button onClick={openEditPayment} className="btn btn-primary h-10">Add transaction ID</button>
         </div>
+      )}
+
+      {(history.length > 0 || order.notes) && (
+        <section className={`${card} mt-4`} aria-labelledby="updates-h">
+          <h2 id="updates-h" className="font-bold text-[18px] mb-4">Updates</h2>
+          {history.length > 0 ? (
+            <ol className="space-y-4">
+              {history.map((u, i) => (
+                <li key={u.id} className="flex gap-3">
+                  <span className={`mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${i === 0 ? 'bg-brand' : 'bg-line'}`} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="font-semibold text-[15px]">{describeUpdate(u)}</p>
+                    {u.note && <p className="text-[15px] text-ink-2 mt-0.5 whitespace-pre-line">{u.note}</p>}
+                    <p className="text-[13px] text-ink-3 mt-0.5">{u.actor === 'customer' ? 'You' : 'Vyberia team'} · {updateTime(u.created_at)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-[15px] text-ink-3">No updates yet. We'll post them here as your order moves along.</p>
+          )}
+          {order.notes && (
+            <p className="mt-4 pt-4 border-t border-line text-[14px] text-ink-2"><span className="text-ink-3">Your note: </span>{order.notes}</p>
+          )}
+        </section>
       )}
 
       <div className="mt-4 grid md:grid-cols-2 gap-4 items-start">

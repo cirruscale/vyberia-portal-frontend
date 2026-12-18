@@ -6,6 +6,7 @@ import { OrderStatusBadge, AdvanceStatusBadge } from '@/components/ui/Badge'
 import { Pagination } from '@/components/ui/Pagination'
 import { Button } from '@/components/ui/Button'
 import type { Order } from '@/lib/types'
+import { describeUpdate, orderHistory, updateTime } from '@/lib/orderUpdates'
 
 const th = 'text-left px-4 py-3.5 text-xs font-semibold text-slate-500 whitespace-nowrap'
 const td = 'px-4 py-3.5'
@@ -283,6 +284,22 @@ function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: 
             ))}
           </div>
 
+          {/* History, as the customer sees it */}
+          {orderHistory(order).length > 0 && (
+            <div className="border border-slate-200 rounded-xl p-4">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Updates the customer sees</p>
+              <ol className="space-y-2.5">
+                {orderHistory(order).map(u => (
+                  <li key={u.id} className="text-sm">
+                    <p className="font-medium text-slate-800">{describeUpdate(u)}</p>
+                    {u.note && <p className="text-slate-600 whitespace-pre-line">{u.note}</p>}
+                    <p className="text-xs text-slate-400">{u.actor === 'customer' ? 'Customer' : 'Team'} · {updateTime(u.created_at)}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
           {/* Status update */}
           <form onSubmit={handleStatusUpdate} className="border border-slate-200 rounded-xl p-4">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Update Status</p>
@@ -293,7 +310,8 @@ function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: 
               <option value="delivered">Delivered</option>
               <option value="cancelled">Cancelled</option>
             </select>
-            <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Notes (optional)" className={`${inputCls} mb-3`} />
+            <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Note for the customer (optional)" className={`${inputCls} mb-1`} />
+            <p className="text-xs text-slate-400 mb-3">The status and this note show on the customer's order page.</p>
             <Button type="submit" loading={updatingStatus} size="sm">Update Status</Button>
           </form>
 
@@ -308,7 +326,8 @@ function OrderManageModal({ order, onClose, onSaved }: { order: Order; onClose: 
                 <option value="verified">Verified</option>
                 <option value="rejected">Rejected</option>
               </select>
-              <input value={advanceNotes} onChange={e => setAdvanceNotes(e.target.value)} placeholder="Notes" className={`${inputCls} mb-3`} />
+              <input value={advanceNotes} onChange={e => setAdvanceNotes(e.target.value)} placeholder="Note for the customer (optional)" className={`${inputCls} mb-1`} />
+              <p className="text-xs text-slate-400 mb-3">The result and this note show on the customer's order page.</p>
               <Button type="submit" loading={updatingAdvance} size="sm">Submit Verification</Button>
             </form>
           )}

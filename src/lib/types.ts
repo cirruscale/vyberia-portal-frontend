@@ -114,6 +114,17 @@ export interface OrderItem {
   subtotal: number
 }
 
+export interface OrderUpdate {
+  id: string
+  order_id: string
+  type: 'status' | 'advance'
+  status?: OrderStatus
+  advance_status?: AdvancePaymentStatus
+  note?: string
+  actor: 'team' | 'customer'
+  created_at: string
+}
+
 export interface Order {
   id: string
   order_number: string
@@ -136,6 +147,7 @@ export interface Order {
   payment_status: string
   shipping_address: ShippingAddress
   notes?: string
+  updates?: OrderUpdate[]
   created_at: string
   updated_at: string
 }
