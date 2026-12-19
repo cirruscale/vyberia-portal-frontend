@@ -52,6 +52,8 @@ export interface Product {
   slug: string
   description: string
   price: number
+  /** bKash amount to confirm an order with this product; 0 = full cash on delivery */
+  advance_amount?: number
   stock_quantity: number
   status: ProductStatus
   category_id?: string

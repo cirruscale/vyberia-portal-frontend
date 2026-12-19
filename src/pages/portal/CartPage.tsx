@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useCart } from '@/lib/context/CartContext'
 import { Icon } from '@/components/ui/Icon'
-import { assetUrl, taka, DELIVERY_FEE, ADVANCE_AMOUNT } from '@/lib/format'
+import { assetUrl, taka, DELIVERY_FEE, orderAdvance } from '@/lib/format'
 
 export default function CartPage() {
   const { items, cartTotal, cartCount, updateItem, removeItem } = useCart()
@@ -18,6 +18,7 @@ export default function CartPage() {
   )
 
   const total = cartTotal + DELIVERY_FEE
+  const advance = orderAdvance(items.map(i => i.product), total)
 
   return (
     <div className="shell pt-8">
@@ -60,7 +61,9 @@ export default function CartPage() {
             <div className="flex justify-between pt-3 border-t border-line text-[18px] font-bold"><dt>Total</dt><dd>{taka(total)}</dd></div>
           </dl>
           <div className="mt-4 rounded-xl bg-white p-3 text-[14px] text-ink-2 leading-relaxed type-num">
-            You pay <strong className="text-brand">{taka(ADVANCE_AMOUNT)}</strong> now to confirm, and <strong className="text-ink">{taka(total - ADVANCE_AMOUNT)}</strong> in cash when it arrives.
+            {advance > 0
+              ? <>You pay <strong className="text-brand">{taka(advance)}</strong> now to confirm, and <strong className="text-ink">{taka(total - advance)}</strong> in cash when it arrives.</>
+              : <>Nothing to pay now. You pay <strong className="text-ink">{taka(total)}</strong> in cash when it arrives.</>}
           </div>
           <Link to="/checkout" className="btn btn-primary w-full mt-5 h-14 text-[16px]">Checkout</Link>
           <Link to="/products" className="btn btn-ghost w-full mt-2">Keep shopping</Link>

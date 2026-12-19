@@ -84,7 +84,7 @@ export function CartDrawer() {
                 <span className="text-ink-2">Subtotal</span>
                 <span className="text-[22px] font-bold type-num">{taka(cartTotal)}</span>
               </div>
-              <p className="text-[13px] text-ink-3">৳150 delivery is added at checkout. You pay ৳150 now and the rest on delivery.</p>
+              <p className="text-[13px] text-ink-3">৳150 delivery is added at checkout. Some items need a small bKash payment to confirm; the rest is cash on delivery.</p>
               <button onClick={() => go('/checkout')} className="btn btn-primary w-full">Checkout</button>
               <button onClick={() => go('/cart')} className="btn btn-ghost w-full">View full cart</button>
             </div>

@@ -5,7 +5,7 @@ import { useCart } from '@/lib/context/CartContext'
 import { ProductCard, ProductGrid } from '@/components/product/ProductCard'
 import { PriceTag } from '@/components/ui/PriceTag'
 import { Icon } from '@/components/ui/Icon'
-import { assetUrl, taka, DELIVERY_FEE, ADVANCE_AMOUNT } from '@/lib/format'
+import { assetUrl, taka, DELIVERY_FEE, orderAdvance } from '@/lib/format'
 import type { Product } from '@/lib/types'
 
 export default function ProductDetailPage() {
@@ -59,7 +59,8 @@ export default function ProductDetailPage() {
   const low = !out && product.stock_quantity <= 10
   const subtotal = product.price * qty
   const total = subtotal + DELIVERY_FEE
-  const due = total - ADVANCE_AMOUNT
+  const advance = orderAdvance([product], total)
+  const due = total - advance
 
   const buyNow = () => navigate(`/checkout?buy=${encodeURIComponent(product.slug)}&qty=${qty}`)
 
@@ -141,16 +142,20 @@ export default function ProductDetailPage() {
                   <div className="flex justify-between"><dt className="text-ink-2">Delivery</dt><dd>{taka(DELIVERY_FEE)}</dd></div>
                   <div className="flex justify-between pt-2 border-t border-line font-semibold"><dt>Total</dt><dd>{taka(total)}</dd></div>
                 </dl>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-brand-soft p-3">
-                    <p className="text-[13px] text-brand">Now, by bKash</p>
-                    <p className="text-[20px] font-bold text-brand type-num">{taka(ADVANCE_AMOUNT)}</p>
+                {advance > 0 ? (
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <div className="rounded-xl bg-brand-soft p-3">
+                      <p className="text-[13px] text-brand">Now, by bKash</p>
+                      <p className="text-[20px] font-bold text-brand type-num">{taka(advance)}</p>
+                    </div>
+                    <div className="rounded-xl bg-mist p-3">
+                      <p className="text-[13px] text-ink-2">In cash, on delivery</p>
+                      <p className="text-[20px] font-bold type-num">{taka(due)}</p>
+                    </div>
                   </div>
-                  <div className="rounded-xl bg-mist p-3">
-                    <p className="text-[13px] text-ink-2">In cash, on delivery</p>
-                    <p className="text-[20px] font-bold type-num">{taka(due)}</p>
-                  </div>
-                </div>
+                ) : (
+                  <p className="mt-4 rounded-xl bg-mist p-3 text-[14px] text-ink-2">Nothing to pay now. Pay the full <strong className="text-ink type-num">{taka(total)}</strong> in cash on delivery.</p>
+                )}
               </section>
             )}
           </div>

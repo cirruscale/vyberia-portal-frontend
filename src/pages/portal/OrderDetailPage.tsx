@@ -6,7 +6,7 @@ import { OrderStatusBadge, AdvanceStatusBadge } from '@/components/ui/Badge'
 import { OrderProgress } from '@/components/order/OrderProgress'
 import { Icon } from '@/components/ui/Icon'
 import { FormError } from '@/components/layout/AuthShell'
-import { taka, ADVANCE_AMOUNT } from '@/lib/format'
+import { taka } from '@/lib/format'
 import { BkashPayBox } from '@/components/checkout/BkashPayBox'
 import { describeUpdate, orderHistory, updateTime } from '@/lib/orderUpdates'
 import type { Order, ShippingAddress } from '@/lib/types'
@@ -187,12 +187,12 @@ export default function OrderDetailPage() {
           <section className={card} aria-labelledby="pay-h">
             <div className="flex items-center justify-between mb-4">
               <h2 id="pay-h" className="font-bold text-[18px]">Payment</h2>
-              {pending && order.advance_payment_status !== 'verified' && !editingPayment && <button onClick={openEditPayment} className={editBtn}>Edit</button>}
+              {pending && order.delivery_advance_amount > 0 && order.advance_payment_status !== 'verified' && !editingPayment && <button onClick={openEditPayment} className={editBtn}>Edit</button>}
             </div>
             {payOk && !editingPayment && <p role="status" className="text-leaf font-medium mb-3">{payOk}</p>}
             {editingPayment ? (
               <form onSubmit={handleSavePayment} className="space-y-4">
-                <BkashPayBox amount={order.delivery_advance_amount || ADVANCE_AMOUNT} />
+                <BkashPayBox amount={order.delivery_advance_amount} />
                 <label className="block"><span className="field-label">bKash transaction ID</span>
                   <input required value={payTrxId} onChange={e => setPayTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" autoCapitalize="characters" className="field" />
                 </label>

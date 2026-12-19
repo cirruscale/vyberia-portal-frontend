@@ -6,7 +6,7 @@ import { orders, type CheckoutPayload } from '@/lib/api/orders'
 import { products } from '@/lib/api/products'
 import { Icon } from '@/components/ui/Icon'
 import { BkashPayBox } from '@/components/checkout/BkashPayBox'
-import { assetUrl, taka, DELIVERY_FEE, ADVANCE_AMOUNT } from '@/lib/format'
+import { assetUrl, taka, DELIVERY_FEE, orderAdvance } from '@/lib/format'
 import type { Product } from '@/lib/types'
 
 type Line = { product: Product; quantity: number }
@@ -52,11 +52,22 @@ export default function CheckoutPage() {
     products.get(buySlug).then(r => setBuyProduct(r.data ?? null)).finally(() => setLoadingBuy(false))
   }, [buySlug])
 
+  // The cart keeps product snapshots, so load the current price and advance
+  // the server will charge.
+  const [fresh, setFresh] = useState<Record<string, Product>>({})
+  const cartKey = cartItems.map(i => i.product_id).join(',')
+  useEffect(() => {
+    if (buySlug || !cartKey) return
+    Promise.all(cartKey.split(',').map(id => products.get(id).then(r => r.data).catch(() => undefined)))
+      .then(list => setFresh(Object.fromEntries(list.filter((p): p is Product => !!p).map(p => [p.id, p]))))
+  }, [buySlug, cartKey])
+
   const lines: Line[] = buySlug
     ? (buyProduct ? [{ product: buyProduct, quantity: Math.min(buyQty, buyProduct.stock_quantity || 1) }] : [])
-    : cartItems.map(i => ({ product: i.product, quantity: i.quantity }))
+    : cartItems.map(i => ({ product: fresh[i.product_id] ?? i.product, quantity: i.quantity }))
   const subtotal = lines.reduce((s, l) => s + l.product.price * l.quantity, 0)
   const total = subtotal + DELIVERY_FEE
+  const advance = orderAdvance(lines.map(l => l.product), total)
 
   if (placed) return (
     <div className="shell max-w-[560px] py-20 text-center">
@@ -90,16 +101,14 @@ export default function CheckoutPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!trxId.trim()) { setError('Enter the bKash transaction ID to place the order.'); return }
+    if (advance > 0 && !trxId.trim()) { setError('Enter the bKash transaction ID to place the order.'); return }
     setError(''); setSubmitting(true)
     const payload: CheckoutPayload = {
       items: lines.map(l => ({ product_id: l.product.id, quantity: l.quantity })),
       shipping_address: form,
-      payment_method: 'delivery_advance_cod',
-      delivery_fee: DELIVERY_FEE,
-      delivery_advance_amount: ADVANCE_AMOUNT,
-      advance_payment_method: 'bkash',
-      advance_transaction_id: trxId.trim(),
+      ...(advance > 0
+        ? { payment_method: 'delivery_advance_cod', advance_payment_method: 'bkash', advance_transaction_id: trxId.trim() }
+        : { payment_method: 'cash_on_delivery' }),
       notes: notes.trim() || undefined,
     }
     try {
@@ -140,17 +149,19 @@ export default function CheckoutPage() {
             </div>
           </Step>
 
-          <Step n={2} title={`Send the ${taka(ADVANCE_AMOUNT)} advance`}>
-            <p className="text-ink-2 -mt-2 mb-4">We accept bKash only for now. The rest is paid in cash when your order arrives.</p>
-            <BkashPayBox amount={ADVANCE_AMOUNT} />
-            <label className="block mt-5">
-              <span className="field-label">bKash transaction ID</span>
-              <input required value={trxId} onChange={e => setTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" autoCapitalize="characters" className="field" />
-              <span className="field-hint block">Find it in the confirmation SMS from bKash after you send the money.</span>
-            </label>
-          </Step>
+          {advance > 0 && (
+            <Step n={2} title={`Send the ${taka(advance)} advance`}>
+              <p className="text-ink-2 -mt-2 mb-4">We accept bKash only for now. The rest is paid in cash when your order arrives.</p>
+              <BkashPayBox amount={advance} />
+              <label className="block mt-5">
+                <span className="field-label">bKash transaction ID</span>
+                <input required value={trxId} onChange={e => setTrxId(e.target.value)} placeholder="e.g. 9FX7K2LQ1M" autoCapitalize="characters" className="field" />
+                <span className="field-hint block">Find it in the confirmation SMS from bKash after you send the money.</span>
+              </label>
+            </Step>
+          )}
 
-          <Step n={3} title="Anything we should know?">
+          <Step n={advance > 0 ? 3 : 2} title="Anything we should know?">
             <label className="block">
               <span className="sr-only">Delivery note</span>
               <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Best time to call, gate code, landmark… (optional)" className="field" />
@@ -179,16 +190,20 @@ export default function CheckoutPage() {
             <div className="flex justify-between"><dt className="text-ink-2">Delivery</dt><dd>{taka(DELIVERY_FEE)}</dd></div>
             <div className="flex justify-between pt-2 border-t border-line text-[18px] font-bold"><dt>Total</dt><dd>{taka(total)}</dd></div>
           </dl>
-          <div className="mt-4 grid grid-cols-2 gap-2 type-num">
-            <div className="rounded-xl bg-brand text-white p-3">
-              <p className="text-[13px] text-white/80">Pay now</p>
-              <p className="text-[20px] font-bold">{taka(ADVANCE_AMOUNT)}</p>
+          {advance > 0 ? (
+            <div className="mt-4 grid grid-cols-2 gap-2 type-num">
+              <div className="rounded-xl bg-brand text-white p-3">
+                <p className="text-[13px] text-white/80">Pay now</p>
+                <p className="text-[20px] font-bold">{taka(advance)}</p>
+              </div>
+              <div className="rounded-xl bg-white p-3">
+                <p className="text-[13px] text-ink-2">On delivery</p>
+                <p className="text-[20px] font-bold">{taka(total - advance)}</p>
+              </div>
             </div>
-            <div className="rounded-xl bg-white p-3">
-              <p className="text-[13px] text-ink-2">On delivery</p>
-              <p className="text-[20px] font-bold">{taka(total - ADVANCE_AMOUNT)}</p>
-            </div>
-          </div>
+          ) : (
+            <p className="mt-4 rounded-xl bg-white p-3 text-[14px] text-ink-2">Nothing to pay now. Pay the full <strong className="text-ink type-num">{taka(total)}</strong> in cash on delivery.</p>
+          )}
 
           {error && <p role="alert" className="mt-4 rounded-xl bg-white border border-danger/30 text-danger p-3 text-[14px]">{error}</p>}
 
@@ -204,7 +219,7 @@ export default function CheckoutPage() {
         <div className="flex items-center gap-3">
           <div className="type-num leading-tight">
             <p className="text-[12px] text-ink-3">Total {taka(total)}</p>
-            <p className="text-[15px] font-bold">Pay now {taka(ADVANCE_AMOUNT)}</p>
+            <p className="text-[15px] font-bold">{advance > 0 ? `Pay now ${taka(advance)}` : 'Cash on delivery'}</p>
           </div>
           <button type="submit" form="checkout-form" disabled={submitting} className="btn btn-primary flex-1 h-12 text-[16px]">
             {submitting ? 'Placing order…' : 'Place order'}

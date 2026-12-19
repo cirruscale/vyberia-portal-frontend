@@ -18,6 +18,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
     slug: '',
     description: '',
     price: '',
+    advance_amount: '',
     stock_quantity: '',
     status: 'active',
     category_id: '',
@@ -42,6 +43,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
         slug: product.slug,
         description: product.description,
         price: String(product.price),
+        advance_amount: product.advance_amount ? String(product.advance_amount) : '',
         stock_quantity: String(product.stock_quantity),
         status: product.status,
         category_id: product.category_id ?? '',
@@ -66,6 +68,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
         slug: form.slug || form.title.toLowerCase().replace(/\s+/g, '-'),
         description: form.description,
         price: parseInt(form.price),
+        advance_amount: parseInt(form.advance_amount) || 0,
         stock_quantity: parseInt(form.stock_quantity),
         status: form.status as 'active' | 'draft' | 'archived',
         category_id: form.category_id || undefined,
@@ -125,6 +128,11 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
             <div>
               <label className="text-sm text-gray-600">Price (৳) *</label>
               <input required type="number" min="0" value={form.price} onChange={f('price')} className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="text-sm text-gray-600">Advance to confirm (৳)</label>
+              <input type="number" min="0" placeholder="0" value={form.advance_amount} onChange={f('advance_amount')} className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm" />
+              <p className="mt-1 text-xs text-gray-500">Paid by bKash at checkout; the rest is cash on delivery. 0 or blank = no advance. For a multi-item order the highest advance applies.</p>
             </div>
             <div>
               <label className="text-sm text-gray-600">Stock Quantity *</label>
