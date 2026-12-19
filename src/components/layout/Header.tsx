@@ -5,6 +5,7 @@ import { useCart } from '@/lib/context/CartContext'
 import { useCategoryTree } from '@/lib/hooks/useCategoryTree'
 import { Icon } from '@/components/ui/Icon'
 import { MobileMenu } from './MobileMenu'
+import { hasBottomNav } from './BottomNav'
 
 export function Header() {
   const { user, logout } = useAuth()
@@ -89,7 +90,7 @@ export function Header() {
             </div>
           </form>
 
-          <nav className="flex items-center gap-1 ml-auto md:ml-0" aria-label="Account">
+          <nav className={`${hasBottomNav(pathname) ? 'hidden md:flex' : 'flex'} items-center gap-1 ml-auto md:ml-0`} aria-label="Account">
             {user ? (
               <div className="relative" ref={menuRef}>
                 <button

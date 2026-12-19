@@ -6,6 +6,7 @@ import ProductsPage from './pages/portal/ProductsPage'
 import ProductDetailPage from './pages/portal/ProductDetailPage'
 import LoginPage from './pages/portal/LoginPage'
 import RegisterPage from './pages/portal/RegisterPage'
+import CategoriesPage from './pages/portal/CategoriesPage'
 import CartPage from './pages/portal/CartPage'
 import CheckoutPage from './pages/portal/CheckoutPage'
 import OrdersPage from './pages/portal/OrdersPage'
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/products" element={<ProductsPage />} />
           <Route path="/products/:identifier" element={<ProductDetailPage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/orders" element={<OrdersPage />} />
