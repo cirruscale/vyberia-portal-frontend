@@ -76,7 +76,8 @@ export default function CheckoutPage() {
   const delivery = chargeFor(zone)
   const noDelivery = rates !== null && delivery === null
   const total = subtotal + (delivery ?? 0)
-  const advance = orderAdvance(lines.map(l => l.product), total)
+  const advance = orderAdvance(lines.map(l => l.product), delivery ?? 0, total)
+  const productAdvance = Math.max(0, advance - (delivery ?? 0))
 
   if (placed) return (
     <div className="shell max-w-[560px] py-20 text-center">
@@ -180,8 +181,13 @@ export default function CheckoutPage() {
           </Step>
 
           {advance > 0 && (
-            <Step n={2} title={`Send the ${taka(advance)} advance`}>
-              <p className="text-ink-2 -mt-2 mb-4">We accept bKash only for now. The rest is paid in cash when your order arrives.</p>
+            <Step n={2} title={`Send ${taka(advance)} to confirm`}>
+              <p className="text-ink-2 -mt-2 mb-4 type-num">
+                {productAdvance > 0
+                  ? <>That's the {taka(delivery ?? 0)} delivery charge plus a {taka(productAdvance)} advance.</>
+                  : <>That's your delivery charge.</>}
+                {' '}We accept bKash only for now. The rest is paid in cash when your order arrives.
+              </p>
               <BkashPayBox amount={advance} />
               <label className="block mt-5">
                 <span className="field-label">bKash transaction ID</span>

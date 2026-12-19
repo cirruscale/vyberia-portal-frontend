@@ -51,6 +51,6 @@ Custom component classes (`.btn`, `.field`, `.stepper`, `.price-tag`, `.shell`) 
 
 Top strip and footer use `.band-luxe` / `.footer-luxe` (onyx gradient, brass hairline); the hero uses `.hero-onyx` and `.text-brass-sheen` for the footer wordmark.
 
-Shared helpers: `lib/format.ts` (`assetUrl`, `taka`, `orderAdvance`: bKash advance = highest per-product `advance_amount`, 0 = full COD), `lib/delivery.ts` (`deliveryCharge`: zone + total weight -> CMS rate band; mirrors backend `domain.DeliveryCharge`), `lib/hooks/useDeliveryRates.ts` (cached rates), `lib/hooks/useCategoryTree.ts` (cached tree), `components/ui/Icon.tsx`, `components/ui/PriceTag.tsx`.
+Shared helpers: `lib/format.ts` (`assetUrl`, `taka`, `orderAdvance`: bKash advance = delivery charge + highest per-product `advance_amount`), `lib/delivery.ts` (`deliveryCharge`: zone + total weight -> CMS rate band; mirrors backend `domain.DeliveryCharge`), `lib/hooks/useDeliveryRates.ts` (cached rates), `lib/hooks/useCategoryTree.ts` (cached tree), `components/ui/Icon.tsx`, `components/ui/PriceTag.tsx`.
 
 Checkout: one page (`CheckoutPage`) handles cart checkout, Buy now (`/checkout?buy=<slug>&qty=n`), and guests (`orders.guestCheckout`). Adding to cart opens `CartDrawer` (state in `CartContext`).

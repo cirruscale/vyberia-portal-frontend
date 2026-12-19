@@ -24,7 +24,7 @@ export default function CartPage() {
   const inside = rates ? deliveryCharge(rates, 'inside_dhaka', weight) : null
   const outside = rates ? deliveryCharge(rates, 'outside_dhaka', weight) : null
   const total = cartTotal + (inside ?? 0)
-  const advance = orderAdvance(items.map(i => i.product), total)
+  const advance = orderAdvance(items.map(i => i.product), inside ?? 0, total)
 
   return (
     <div className="shell pt-8">

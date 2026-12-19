@@ -66,7 +66,7 @@ export default function ProductDetailPage() {
   const inside = rates ? deliveryCharge(rates, 'inside_dhaka', weight) : null
   const outside = rates ? deliveryCharge(rates, 'outside_dhaka', weight) : null
   const total = subtotal + (inside ?? 0)
-  const advance = orderAdvance([product], total)
+  const advance = orderAdvance([product], inside ?? 0, total)
   const due = total - advance
 
   const buyNow = () => navigate(`/checkout?buy=${encodeURIComponent(product.slug)}&qty=${qty}`)

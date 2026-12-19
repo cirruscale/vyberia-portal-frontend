@@ -1,6 +1,6 @@
 // The real checkout rules, in the order a shopper meets them.
 const steps: { title: string; body: string }[] = [
-  { title: 'Confirm by bKash', body: 'Some items need a small advance. Checkout shows the amount; send it by bKash and enter the transaction ID.' },
+  { title: 'Pay delivery by bKash', body: 'Send the delivery charge by bKash to confirm and enter the transaction ID. Checkout shows the exact amount.' },
   { title: 'We deliver to your door', body: 'Anywhere in Bangladesh. We call the number you give us before we set out.' },
   { title: 'Pay the rest in cash', body: 'Check the item, then pay what is left to the rider. No card needed.' },
 ]

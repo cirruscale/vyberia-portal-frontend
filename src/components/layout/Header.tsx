@@ -51,8 +51,8 @@ export function Header() {
       <div className="band-luxe text-[13px] tracking-[0.01em]">
         <div className="shell flex items-center justify-center gap-2 h-9 text-center">
           <Icon name="cash" className="w-4 h-4 shrink-0 text-brass" />
-          <span className="hidden sm:inline">Confirm with a small bKash payment. Pay the rest in cash when it arrives.</span>
-          <span className="sm:hidden">Small bKash to confirm, rest on delivery</span>
+          <span className="hidden sm:inline">Pay the delivery charge by bKash to confirm. Pay the rest in cash when it arrives.</span>
+          <span className="sm:hidden">Pay delivery by bKash, the rest on arrival</span>
         </div>
       </div>
 

@@ -133,9 +133,9 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
               <input required type="number" min="0" value={form.price} onChange={f('price')} className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="text-sm text-gray-600">Advance to confirm (৳)</label>
+              <label className="text-sm text-gray-600">Extra advance to confirm (৳)</label>
               <input type="number" min="0" placeholder="0" value={form.advance_amount} onChange={f('advance_amount')} className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm" />
-              <p className="mt-1 text-xs text-gray-500">Paid by bKash at checkout; the rest is cash on delivery. 0 or blank = no advance. For a multi-item order the highest advance applies.</p>
+              <p className="mt-1 text-xs text-gray-500">Paid by bKash at checkout on top of the delivery charge; the rest is cash on delivery. 0 or blank = delivery charge only. For a multi-item order the highest extra advance applies.</p>
             </div>
             <div>
               <label className="text-sm text-gray-600">Weight (kg)</label>
