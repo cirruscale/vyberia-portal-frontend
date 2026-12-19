@@ -7,6 +7,7 @@ import { OrderProgress } from '@/components/order/OrderProgress'
 import { Icon } from '@/components/ui/Icon'
 import { FormError } from '@/components/layout/AuthShell'
 import { taka } from '@/lib/format'
+import { zoneLabel, formatWeight } from '@/lib/delivery'
 import { BkashPayBox } from '@/components/checkout/BkashPayBox'
 import { describeUpdate, orderHistory, updateTime } from '@/lib/orderUpdates'
 import type { Order, ShippingAddress } from '@/lib/types'
@@ -178,7 +179,7 @@ export default function OrderDetailPage() {
           </ul>
           <dl className="mt-4 pt-4 border-t border-line space-y-2 text-[15px] type-num">
             <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd>{taka(order.subtotal_amount)}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-2">Delivery</dt><dd>{taka(order.delivery_fee)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-2">Delivery{order.delivery_zone && <span className="text-[13px] text-ink-3"> ({zoneLabel(order.delivery_zone)}{order.total_weight_grams ? ` · ${formatWeight(order.total_weight_grams)}` : ''})</span>}</dt><dd>{taka(order.delivery_fee)}</dd></div>
             <div className="flex justify-between pt-2 border-t border-line font-bold text-[17px]"><dt>Total</dt><dd>{taka(order.total_amount)}</dd></div>
           </dl>
         </section>

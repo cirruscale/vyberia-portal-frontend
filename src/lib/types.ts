@@ -54,6 +54,8 @@ export interface Product {
   price: number
   /** bKash amount to confirm an order with this product; 0 = full cash on delivery */
   advance_amount?: number
+  /** shipping weight of one unit, in grams */
+  weight_grams?: number
   stock_quantity: number
   status: ProductStatus
   category_id?: string
@@ -135,6 +137,8 @@ export interface Order {
   items: OrderItem[]
   subtotal_amount: number
   delivery_fee: number
+  delivery_zone?: DeliveryZone
+  total_weight_grams?: number
   total_amount: number
   delivery_advance_amount: number
   due_amount: number
@@ -219,4 +223,18 @@ export interface UploadResult {
   original_name: string
   size: number
   content_type: string
+}
+
+// ─── Delivery ─────────────────────────────────────────────────────────────────
+
+export type DeliveryZone = 'inside_dhaka' | 'outside_dhaka'
+
+/** One weight band of a zone: orders up to max_weight_grams cost charge. 0 = no upper limit. */
+export interface DeliveryRate {
+  id: string
+  zone: DeliveryZone
+  max_weight_grams: number
+  charge: number
+  created_at: string
+  updated_at: string
 }

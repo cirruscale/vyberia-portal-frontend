@@ -1,10 +1,13 @@
 import { Link } from 'react-router-dom'
 import { useCart } from '@/lib/context/CartContext'
 import { Icon } from '@/components/ui/Icon'
-import { assetUrl, taka, DELIVERY_FEE, orderAdvance } from '@/lib/format'
+import { assetUrl, taka, orderAdvance } from '@/lib/format'
+import { deliveryCharge, totalWeight } from '@/lib/delivery'
+import { useDeliveryRates } from '@/lib/hooks/useDeliveryRates'
 
 export default function CartPage() {
   const { items, cartTotal, cartCount, updateItem, removeItem } = useCart()
+  const rates = useDeliveryRates()
 
   if (items.length === 0) return (
     <div className="shell py-24 text-center">
@@ -17,7 +20,10 @@ export default function CartPage() {
     </div>
   )
 
-  const total = cartTotal + DELIVERY_FEE
+  const weight = totalWeight(items)
+  const inside = rates ? deliveryCharge(rates, 'inside_dhaka', weight) : null
+  const outside = rates ? deliveryCharge(rates, 'outside_dhaka', weight) : null
+  const total = cartTotal + (inside ?? 0)
   const advance = orderAdvance(items.map(i => i.product), total)
 
   return (
@@ -57,9 +63,10 @@ export default function CartPage() {
           <h2 className="font-bold text-[18px]">Order summary</h2>
           <dl className="mt-4 space-y-2.5 text-[15px] type-num">
             <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd>{taka(cartTotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-2">Delivery</dt><dd>{taka(DELIVERY_FEE)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-2">Delivery inside Dhaka</dt><dd>{inside === null ? '…' : taka(inside)}</dd></div>
             <div className="flex justify-between pt-3 border-t border-line text-[18px] font-bold"><dt>Total</dt><dd>{taka(total)}</dd></div>
           </dl>
+          {outside !== null && <p className="mt-2 text-[13px] text-ink-3 type-num">Outside Dhaka, delivery is {taka(outside)}. Choose your area at checkout.</p>}
           <div className="mt-4 rounded-xl bg-white p-3 text-[14px] text-ink-2 leading-relaxed type-num">
             {advance > 0
               ? <>You pay <strong className="text-brand">{taka(advance)}</strong> now to confirm, and <strong className="text-ink">{taka(total - advance)}</strong> in cash when it arrives.</>

@@ -19,6 +19,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
     description: '',
     price: '',
     advance_amount: '',
+    weight_kg: '',
     stock_quantity: '',
     status: 'active',
     category_id: '',
@@ -44,6 +45,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
         description: product.description,
         price: String(product.price),
         advance_amount: product.advance_amount ? String(product.advance_amount) : '',
+        weight_kg: product.weight_grams ? String(product.weight_grams / 1000) : '',
         stock_quantity: String(product.stock_quantity),
         status: product.status,
         category_id: product.category_id ?? '',
@@ -69,6 +71,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
         description: form.description,
         price: parseInt(form.price),
         advance_amount: parseInt(form.advance_amount) || 0,
+        weight_grams: Math.round((parseFloat(form.weight_kg) || 0) * 1000),
         stock_quantity: parseInt(form.stock_quantity),
         status: form.status as 'active' | 'draft' | 'archived',
         category_id: form.category_id || undefined,
@@ -133,6 +136,11 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
               <label className="text-sm text-gray-600">Advance to confirm (৳)</label>
               <input type="number" min="0" placeholder="0" value={form.advance_amount} onChange={f('advance_amount')} className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm" />
               <p className="mt-1 text-xs text-gray-500">Paid by bKash at checkout; the rest is cash on delivery. 0 or blank = no advance. For a multi-item order the highest advance applies.</p>
+            </div>
+            <div>
+              <label className="text-sm text-gray-600">Weight (kg)</label>
+              <input type="number" min="0" step="0.001" placeholder="e.g. 0.5" value={form.weight_kg} onChange={f('weight_kg')} className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm" />
+              <p className="mt-1 text-xs text-gray-500">Shipping weight of one unit. The order's total weight sets the delivery charge (Delivery rates).</p>
             </div>
             <div>
               <label className="text-sm text-gray-600">Stock Quantity *</label>

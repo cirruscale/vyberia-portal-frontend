@@ -5,10 +5,13 @@ import { useCart } from '@/lib/context/CartContext'
 import { ProductCard, ProductGrid } from '@/components/product/ProductCard'
 import { PriceTag } from '@/components/ui/PriceTag'
 import { Icon } from '@/components/ui/Icon'
-import { assetUrl, taka, DELIVERY_FEE, orderAdvance } from '@/lib/format'
+import { assetUrl, taka, orderAdvance } from '@/lib/format'
+import { deliveryCharge, formatWeight } from '@/lib/delivery'
+import { useDeliveryRates } from '@/lib/hooks/useDeliveryRates'
 import type { Product } from '@/lib/types'
 
 export default function ProductDetailPage() {
+  const rates = useDeliveryRates()
   const { identifier } = useParams<{ identifier: string }>()
   const navigate = useNavigate()
   const { addItem } = useCart()
@@ -58,7 +61,11 @@ export default function ProductDetailPage() {
   const out = product.stock_quantity === 0
   const low = !out && product.stock_quantity <= 10
   const subtotal = product.price * qty
-  const total = subtotal + DELIVERY_FEE
+  // Shown for inside Dhaka; checkout charges by the area the shopper picks.
+  const weight = (product.weight_grams ?? 0) * qty
+  const inside = rates ? deliveryCharge(rates, 'inside_dhaka', weight) : null
+  const outside = rates ? deliveryCharge(rates, 'outside_dhaka', weight) : null
+  const total = subtotal + (inside ?? 0)
   const advance = orderAdvance([product], total)
   const due = total - advance
 
@@ -139,9 +146,10 @@ export default function ProductDetailPage() {
                 <h2 id="pay-heading" className="font-bold text-[17px]">What you pay{qty > 1 ? ` for ${qty}` : ''}</h2>
                 <dl className="mt-3 space-y-2 text-[15px] type-num">
                   <div className="flex justify-between"><dt className="text-ink-2">Item{qty > 1 ? 's' : ''}</dt><dd>{taka(subtotal)}</dd></div>
-                  <div className="flex justify-between"><dt className="text-ink-2">Delivery</dt><dd>{taka(DELIVERY_FEE)}</dd></div>
+                  <div className="flex justify-between"><dt className="text-ink-2">Delivery inside Dhaka{weight > 0 ? <span className="text-[13px] text-ink-3"> · {formatWeight(weight)}</span> : null}</dt><dd>{inside === null ? '…' : taka(inside)}</dd></div>
                   <div className="flex justify-between pt-2 border-t border-line font-semibold"><dt>Total</dt><dd>{taka(total)}</dd></div>
                 </dl>
+                {outside !== null && <p className="mt-2 text-[13px] text-ink-3 type-num">Outside Dhaka, delivery is {taka(outside)}. Choose your area at checkout.</p>}
                 {advance > 0 ? (
                   <div className="mt-4 grid grid-cols-2 gap-3">
                     <div className="rounded-xl bg-brand-soft p-3">

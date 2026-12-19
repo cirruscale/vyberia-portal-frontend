@@ -6,10 +6,12 @@ import { orders, type CheckoutPayload } from '@/lib/api/orders'
 import { products } from '@/lib/api/products'
 import { Icon } from '@/components/ui/Icon'
 import { BkashPayBox } from '@/components/checkout/BkashPayBox'
-import { assetUrl, taka, DELIVERY_FEE, orderAdvance } from '@/lib/format'
-import type { Product } from '@/lib/types'
+import { assetUrl, taka, orderAdvance } from '@/lib/format'
+import { ZONES, zoneLabel, deliveryCharge, totalWeight, formatWeight } from '@/lib/delivery'
+import { useDeliveryRates } from '@/lib/hooks/useDeliveryRates'
+import type { DeliveryZone, Product } from '@/lib/types'
 
-type Line = { product: Product; quantity: number }
+type Line = { product: Product; quantity: number; setQty: (n: number) => void }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -24,12 +26,14 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 export default function CheckoutPage() {
-  const { items: cartItems, syncToServer, clearCart } = useCart()
+  const { items: cartItems, syncToServer, clearCart, updateItem } = useCart()
   const { user } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const buySlug = params.get('buy')
-  const buyQty = Math.max(1, Number(params.get('qty') || 1))
+  const [buyQty, setBuyQty] = useState(() => Math.max(1, Number(params.get('qty') || 1)))
+  const [zone, setZone] = useState<DeliveryZone>('inside_dhaka')
+  const rates = useDeliveryRates()
 
   const [buyProduct, setBuyProduct] = useState<Product | null>(null)
   const [loadingBuy, setLoadingBuy] = useState(!!buySlug)
@@ -63,10 +67,15 @@ export default function CheckoutPage() {
   }, [buySlug, cartKey])
 
   const lines: Line[] = buySlug
-    ? (buyProduct ? [{ product: buyProduct, quantity: Math.min(buyQty, buyProduct.stock_quantity || 1) }] : [])
-    : cartItems.map(i => ({ product: fresh[i.product_id] ?? i.product, quantity: i.quantity }))
+    ? (buyProduct ? [{ product: buyProduct, quantity: Math.min(buyQty, buyProduct.stock_quantity || 1), setQty: setBuyQty }] : [])
+    : cartItems.map(i => ({ product: fresh[i.product_id] ?? i.product, quantity: i.quantity, setQty: (n: number) => updateItem(i.product_id, n) }))
   const subtotal = lines.reduce((s, l) => s + l.product.price * l.quantity, 0)
-  const total = subtotal + DELIVERY_FEE
+  // The server works out the same charge from the zone and total weight.
+  const weight = totalWeight(lines)
+  const chargeFor = (z: DeliveryZone) => rates ? deliveryCharge(rates, z, weight) : null
+  const delivery = chargeFor(zone)
+  const noDelivery = rates !== null && delivery === null
+  const total = subtotal + (delivery ?? 0)
   const advance = orderAdvance(lines.map(l => l.product), total)
 
   if (placed) return (
@@ -101,11 +110,13 @@ export default function CheckoutPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (noDelivery) { setError(`We can't deliver this order ${zoneLabel(zone).toLowerCase()} yet. Please call us to order.`); return }
     if (advance > 0 && !trxId.trim()) { setError('Enter the bKash transaction ID to place the order.'); return }
     setError(''); setSubmitting(true)
     const payload: CheckoutPayload = {
       items: lines.map(l => ({ product_id: l.product.id, quantity: l.quantity })),
       shipping_address: form,
+      delivery_zone: zone,
       ...(advance > 0
         ? { payment_method: 'delivery_advance_cod', advance_payment_method: 'bkash', advance_transaction_id: trxId.trim() }
         : { payment_method: 'cash_on_delivery' }),
@@ -139,6 +150,25 @@ export default function CheckoutPage() {
       <form id="checkout-form" onSubmit={submit} className="mt-6 md:mt-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-6 md:gap-8 items-start">
         <div className="space-y-5 min-w-0">
           <Step n={1} title="Where should we deliver?">
+            <fieldset className="mb-5">
+              <legend className="field-label">Delivery area</legend>
+              <div className="grid grid-cols-2 gap-3">
+                {ZONES.map(z => {
+                  const c = chargeFor(z.value)
+                  const on = zone === z.value
+                  return (
+                    <label key={z.value} className={`rounded-xl border-[1.5px] p-3 sm:p-4 cursor-pointer transition-colors ${on ? 'border-brand bg-brand-soft' : 'border-line hover:border-ink-3'}`}>
+                      <input type="radio" name="delivery_zone" value={z.value} checked={on} onChange={() => setZone(z.value)} className="sr-only" />
+                      <span className="flex items-center gap-2 font-semibold text-[15px]">
+                        <span className={`w-4 h-4 rounded-full border-2 grid place-items-center ${on ? 'border-brand' : 'border-ink-3'}`}>{on && <span className="w-2 h-2 rounded-full bg-brand" />}</span>
+                        {z.label}
+                      </span>
+                      <span className="block mt-1 text-[14px] text-ink-2 type-num">{rates === null ? '…' : c === null ? 'Not available' : `Delivery ${taka(c)}`}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </fieldset>
             <div className="grid sm:grid-cols-2 gap-4">
               <label><span className="field-label">Full name</span><input required autoComplete="name" value={form.full_name} onChange={set('full_name')} className="field" /></label>
               <label><span className="field-label">Mobile number</span><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="01XXXXXXXXX" value={form.phone} onChange={set('phone')} className="field" /><span className="field-hint block">We call this number before delivery.</span></label>
@@ -179,7 +209,11 @@ export default function CheckoutPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[15px] font-medium leading-snug line-clamp-2">{l.product.title}</p>
-                  <p className="text-[13px] text-ink-3 type-num">Qty {l.quantity}</p>
+                  <div className="stepper stepper--sm mt-1" role="group" aria-label={`Quantity of ${l.product.title}`}>
+                    <button type="button" onClick={() => l.setQty(l.quantity - 1)} disabled={l.quantity <= 1} aria-label="Decrease quantity"><Icon name="minus" className="w-4 h-4" /></button>
+                    <span className="type-num">{l.quantity}</span>
+                    <button type="button" onClick={() => l.setQty(l.quantity + 1)} disabled={l.quantity >= l.product.stock_quantity} aria-label="Increase quantity"><Icon name="plus" className="w-4 h-4" /></button>
+                  </div>
                 </div>
                 <p className="font-semibold type-num">{taka(l.product.price * l.quantity)}</p>
               </li>
@@ -187,7 +221,10 @@ export default function CheckoutPage() {
           </ul>
           <dl className="mt-5 pt-4 border-t border-line space-y-2 text-[15px] type-num">
             <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd>{taka(subtotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-2">Delivery</dt><dd>{taka(DELIVERY_FEE)}</dd></div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-2">Delivery <span className="text-[13px] text-ink-3">({zoneLabel(zone)}{weight > 0 ? ` · ${formatWeight(weight)}` : ''})</span></dt>
+              <dd>{rates === null ? '…' : delivery === null ? 'Not available' : taka(delivery)}</dd>
+            </div>
             <div className="flex justify-between pt-2 border-t border-line text-[18px] font-bold"><dt>Total</dt><dd>{taka(total)}</dd></div>
           </dl>
           {advance > 0 ? (
@@ -207,7 +244,7 @@ export default function CheckoutPage() {
 
           {error && <p role="alert" className="mt-4 rounded-xl bg-white border border-danger/30 text-danger p-3 text-[14px]">{error}</p>}
 
-          <button type="submit" disabled={submitting} className="btn btn-primary w-full h-14 text-[16px] mt-5">
+          <button type="submit" disabled={submitting || noDelivery || rates === null} className="btn btn-primary w-full h-14 text-[16px] mt-5">
             {submitting ? 'Placing order…' : 'Place order'}
           </button>
         </aside>
@@ -221,7 +258,7 @@ export default function CheckoutPage() {
             <p className="text-[12px] text-ink-3">Total {taka(total)}</p>
             <p className="text-[15px] font-bold">{advance > 0 ? `Pay now ${taka(advance)}` : 'Cash on delivery'}</p>
           </div>
-          <button type="submit" form="checkout-form" disabled={submitting} className="btn btn-primary flex-1 h-12 text-[16px]">
+          <button type="submit" form="checkout-form" disabled={submitting || noDelivery || rates === null} className="btn btn-primary flex-1 h-12 text-[16px]">
             {submitting ? 'Placing order…' : 'Place order'}
           </button>
         </div>

@@ -18,6 +18,7 @@ import CMSProductsPage from './pages/cms/CMSProductsPage'
 import CMSCategoriesPage from './pages/cms/CMSCategoriesPage'
 import CMSOrdersPage from './pages/cms/CMSOrdersPage'
 import CMSUsersPage from './pages/cms/CMSUsersPage'
+import CMSDeliveryRatesPage from './pages/cms/CMSDeliveryRatesPage'
 
 export default function App() {
   return (
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="categories" element={<CMSCategoriesPage />} />
           <Route path="orders" element={<CMSOrdersPage />} />
           <Route path="users" element={<CMSUsersPage />} />
+          <Route path="delivery-rates" element={<CMSDeliveryRatesPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

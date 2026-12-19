@@ -14,8 +14,6 @@ export function shortDate(iso: string): string {
 }
 
 // Checkout rules shared by cart, buy-now and order screens.
-export const DELIVERY_FEE = 150
-
 // The bKash amount that confirms an order: the highest advance set on any of
 // its products in the CMS, capped at the total. 0 means full cash on delivery.
 // Must match orderAdvance in the backend's usecase/order_payment.go.

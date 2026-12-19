@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { zoneLabel, formatWeight } from '@/lib/delivery'
 import { useCmsAuth } from '@/lib/context/CmsAuthContext'
 import { cmsOrders } from '@/lib/api/orders'
 import { OrderStatusBadge, AdvanceStatusBadge } from '@/components/ui/Badge'
@@ -141,7 +142,7 @@ export default function CMSOrdersPage() {
                       <td className={`${td} text-right whitespace-nowrap`}>
                         <p className="font-semibold text-slate-900">{taka(o.total_amount)}</p>
                         <p className="text-[11px] text-slate-400">Items {taka(o.subtotal_amount)}</p>
-                        <p className="text-[11px] text-slate-400">Delivery {taka(o.delivery_fee)}</p>
+                        <p className="text-[11px] text-slate-400">Delivery {taka(o.delivery_fee)}{o.delivery_zone ? ` · ${zoneLabel(o.delivery_zone)}` : ''}{o.total_weight_grams ? ` · ${formatWeight(o.total_weight_grams)}` : ''}</p>
                         <p className="text-xs text-slate-600 mt-1">Due on delivery {taka(o.due_amount)}</p>
                       </td>
                       <td className={td}>

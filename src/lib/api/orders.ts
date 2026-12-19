@@ -1,12 +1,11 @@
 import { api } from './client'
-import type { ApiResponse, Order, PaginatedResponse, ShippingAddress, PaymentMethod } from '../types'
+import type { ApiResponse, Order, PaginatedResponse, ShippingAddress, PaymentMethod, DeliveryZone } from '../types'
 
 export interface CheckoutPayload {
   items?: { product_id: string; quantity: number }[]
   shipping_address: ShippingAddress
   payment_method: PaymentMethod
-  delivery_fee?: number
-  delivery_advance_amount?: number
+  delivery_zone: DeliveryZone
   advance_payment_method?: string
   advance_transaction_id?: string
   notes?: string
@@ -16,8 +15,7 @@ export interface GuestCheckoutPayload {
   items: { product_id: string; quantity: number }[]
   shipping_address: ShippingAddress
   payment_method: PaymentMethod
-  delivery_fee?: number
-  delivery_advance_amount?: number
+  delivery_zone: DeliveryZone
   advance_payment_method?: string
   advance_transaction_id?: string
   notes?: string
